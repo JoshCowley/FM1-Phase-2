@@ -10,19 +10,19 @@
   <a href="https://joshcowley.github.io/FM1-Phase-2/install/"><b>Install from your browser</b></a> ·
   <a href="https://joshcowley.github.io/FM1-Phase-2/">Project page</a> ·
   <a href="https://joshcowley.github.io/FM1-Phase-2/manual/fm1.html">Manual</a> ·
-  <a href="prebuilt/phase2-2.48/">Firmware files</a> ·
+  <a href="prebuilt/phase2-2.49/">Firmware files</a> ·
   <a href="firmware/fm1/rack/README.md">Developer log</a> ·
   <a href="https://github.com/JoshCowley/FM1-Phase-2/issues">Report a bug</a>
 </p>
 
 FM1 Phase 2 turns the FM-1 into **a polyphonic synth voice built for sound design and movement**: up to six voices across both of the FM-1's processor cores, a source → shaper → filter → amp chain built from **Braids, Rings and Plaits' wavetable engine**, two modulator slots (**Peaks, Tides, Grids** and a Maths-style **FUNC**), three LFOs, a four-lane **modulation sequencer**, a Euclidean **GATE PATTERN** generator, a **12-route modulation matrix** with a "via" on every route, and two effect slots (delay, reverb, chorus) into a master EQ, compressor and limiter. Every one of the **45 factory presets** puts a **macro on each of the four knobs** that drives four to eight parameters at once, from gentle movement at the bottom of its travel to glitch or wash at the top. On top of that: **JAM**, a perform mode that turns the upper keys into twelve playable effects moves; **scale chords, STYLE and RHYTHM**, which can play chords, a bass line and an arpeggio on three MIDI channels at once; a 64-step note sequencer with banks and a song; a **six-lane drum track** whose kick can **pump the synth like a sidechain compressor**; **USB audio in and out**; and full **MIDI in and out** with clock.
 
-> **Status: 2.48, pre-release.** Every build passes fm1-base's build checks and the project's computer tests (sound renders, timing, the simulator's page scripts). Hardware testing so far is on the author's own FM-1; 2.48 itself has been tested on a computer only. If you try it, please [open an issue](https://github.com/JoshCowley/FM1-Phase-2/issues) with what you heard and saw: crackles, the CPU figure in the top strip, any page that misbehaves. Your saved user presets are kept across updates.
+> **Status: 2.49, pre-release.** Every build passes fm1-base's build checks and the project's computer tests (sound renders, timing, the simulator's page scripts). Hardware testing so far is on the author's own FM-1; 2.49's preset changes respond to the author's on-device listening notes; 2.49 itself has been tested on a computer only. If you try it, please [open an issue](https://github.com/JoshCowley/FM1-Phase-2/issues) with what you heard and saw: crackles, the CPU figure in the top strip, any page that misbehaves. Your saved user presets are kept across updates.
 
 ## Contents
 
 1. [Why FM1 Phase 2: a synth, not a groovebox](#why-fm1-phase-2-a-synth-not-a-groovebox)
-2. [What's new in 2.48](#whats-new-in-248)
+2. [What's new in 2.49](#whats-new-in-249)
 3. [Screenshots](#screenshots)
 4. [Features](#features)
 5. [Install](#install)
@@ -46,7 +46,14 @@ Most custom firmware for the FM-1 turns it into a **groovebox**: several tracks,
 - **Sounds that move on their own.** The factory bank is built around textural movement: hold a chord with your hands off and the sound keeps evolving; turn a knob and it travels from subtle to wild.
 - **Drums are there to drive the synth, not replace it.** The drum track is deliberately simple (six lanes, 16 steps, four kits), and its kick doubles as a **sidechain trigger** for a pumping synth.
 
-## What's new in 2.48
+## What's new in 2.49
+
+- **19 factory presets revised from on-device listening.** Many sounds were too bright, harsh or boxy, and some too loud.
+  - **Tweaked**: WARM PAD, SILK STRINGS, WAVE PAD, VOX PAD, VOWEL PAD, TIDE PAD, HORN SECT, SHIMMER PAD, ROTARY ORGAN, SANSULA, MOOG BASS and WAVE BASS: darker and less harsh, WAVE BASS with more low end and fewer boxy mids, WARM PAD, VOX PAD and TIDE PAD quieter, and knob ranges widened or narrowed where they did too much or too little.
+  - **Redone**: TINE EP (soft tine), E PIANO (glassy DX-style), SOFT PIANO (felt upright on Rings' strings), TONEWHEEL (drawbar organ), KALIMBA (damped metal tine), MBIRA (buzzing ring-modulated tine) and FLUTE (near-pure tone with breath and a late vibrato).
+  - **Unchanged**: the other 26 presets render sample for sample as in 2.48, and no changed preset is louder than before.
+
+## In 2.48
 
 - **WAVE, a new sound source**: Plaits' wavetable engine (MIT), four banks of 8 × 8 waves, scanned by SCAN X, MORPH Y and BANK, with its own AD envelope routable to X, Y, pitch and level, bit and rate reduction, and its own page picture and HOME icon.
 - **Six new wavetable presets**: WAVE PAD, WAVE KEYS, WAVE LEAD, WAVE BASS, WAVE DRONE, WAVE TEXTURE (the bank stays at 45 plus INIT).
@@ -146,9 +153,9 @@ The installer is fm1-base's open-source web installer. It checks the package's i
 
 ### Other ways
 
-- **Mac script**: [`prebuilt/phase2-2.48/install_fm1ph2_2.48.sh`](prebuilt/phase2-2.48/install_fm1ph2_2.48.sh) checks the package's SHA-256, fetches fm1-base's installer at a fixed version and installs over USB MIDI. Put the script and `fm1ph2-2.48.fwsc` in the same folder, then run `sh install_fm1ph2_2.48.sh`.
-- **By hand, any computer with Python**: `python3 fm1-base/tools/fm1_install.py fm1ph2-2.48.fwsc` (needs `pip install mido python-rtmidi`).
-- **Any other FM-1 installer** that accepts a `.fwsc` package: the file is [`prebuilt/phase2-2.48/fm1ph2-2.48.fwsc`](prebuilt/phase2-2.48/fm1ph2-2.48.fwsc), SHA-256 in `fm1ph2-2.48.fwsc.sha256`.
+- **Mac script**: [`prebuilt/phase2-2.49/install_fm1ph2_2.49.sh`](prebuilt/phase2-2.49/install_fm1ph2_2.49.sh) checks the package's SHA-256, fetches fm1-base's installer at a fixed version and installs over USB MIDI. Put the script and `fm1ph2-2.49.fwsc` in the same folder, then run `sh install_fm1ph2_2.49.sh`.
+- **By hand, any computer with Python**: `python3 fm1-base/tools/fm1_install.py fm1ph2-2.49.fwsc` (needs `pip install mido python-rtmidi`).
+- **Any other FM-1 installer** that accepts a `.fwsc` package: the file is [`prebuilt/phase2-2.49/fm1ph2-2.49.fwsc`](prebuilt/phase2-2.49/fm1ph2-2.49.fwsc), SHA-256 in `fm1ph2-2.49.fwsc.sha256`.
 
 ### Going back
 
@@ -236,7 +243,7 @@ The [manual](https://joshcowley.github.io/FM1-Phase-2/manual/fm1.html) covers ev
 | **Drums** | 6 lanes × 16 steps, 4 kits, patterns A–H, generators, KICK PUMP |
 | **MIDI** | USB MIDI in and out, clock in, three layer channels out, GM drums on channel 10 |
 | **USB audio** | In and out |
-| **Firmware** | 530,360 B image; package `fm1ph2-2.48.fwsc`, identity FM-1_79024800 |
+| **Firmware** | 530,184 B image; package `fm1ph2-2.49.fwsc`, identity FM-1_79024900 |
 
 ## Building
 
