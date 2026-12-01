@@ -29,9 +29,9 @@ def round3(pool):
             "FX 1.FEEDBACK .4 .6 1 SL; AMP.RELEASE .4 .5 1 S"),
            ("GRIT", *GRIT)]))
 
-    a(S("BS WARM MOOG", name="MOOG BASS", cat="BASS", move="subtle", level=0.5, rows=RND,
-        slots={"FX1": "CHORUS", "FX2": "REVERB"}, edit={"FX1": CHO(0.0, "CHORUS", 0.2, 0.4, 0.8), "FX2": REV("PLATE", 0.3, 0.0)},
-        lfo_tgt=[("PITCH", 0.0), None, ("SHP.CUTOFF", 0.03), None, None, None],
+    a(S("BS WARM MOOG", name="MOOG BASS", cat="BASS", move="subtle", level=0.5, rows=RND, macros=[0.5, 0.2, 0.5, 0.5],
+        slots={"FX1": "CHORUS", "FX2": "REVERB"}, edit={"FX1": CHO(0.0, "CHORUS", 0.2, 0.4, 0.8), "FX2": REV("PLATE", 0.3, 0.0), "SHP": {"CUTOFF": 0.2}},
+        lfo_tgt=[("PITCH", 0.0), None, ("SHP.CUTOFF", 0.01), None, None, None], rowfix={("LFO 1", "SHP.CUTOFF"): 0.015},
         summary="A warm Moog-style bass: a fat filtered saw with a gentle resonance, drive and a glide the fourth knob brings in.",
         k=[("CUTOFF", "A dark, round thump at 0, opening to a warm growl by the middle; the top is a bright, ringing buzz.",
             "SRC.TIMBRE .3 0 1 L; SHP.AUDIO FM .5 .6 1 SL; SHP.ENV AMT .3 0 1 L"),
@@ -40,7 +40,7 @@ def round3(pool):
            ("DRIVE", "A clean bass at 0, driven and thick to the middle; a room and a chorus bloom around it from 40%.",
             "FX 1.MIX .3 .3 1 L; FX 2.MIX .25 .4 1 L; FX 1.FEEDBACK .4 .6 1 SL; AMP.RELEASE .4 .5 1 S"),
            ("SLIDE", "Notes glide into each other more and more; past 70% a per-note pitch scatter and a bit-crush join.",
-            "ROW @1 .05 .7 1 SL; SRC.BITS -.3 .88 1 T; SRC.DRIFT .4 .3 1 L; SHP.DRIVE .4 .3 1 L; SHP.CUTOFF -.25 .5 1 L")]))
+            "ROW @1 .05 .7 1 SL; SRC.BITS -.3 .88 1 T; SRC.DRIFT .4 .3 1 L; SHP.DRIVE .4 .3 1 L; SHP.CUTOFF -.12 .5 1 L")]))
 
     a(WV["WAVE BASS"])
 

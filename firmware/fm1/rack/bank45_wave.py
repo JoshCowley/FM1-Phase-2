@@ -23,8 +23,8 @@ def wave_presets():
 
     # PAD --------------------------------------------------------------------------------------------------------------- (SLOW STRINGS)
     W["WAVE PAD"] = N("WAVE PAD", "PAD", {"SRC": "WAVE", "SHP": "FILTER", "MODA": "TIDES", "FX1": "CHORUS", "FX2": "REVERB"},
-        {"SRC": {"BANK": 0.34, "SCAN X": 0.3, "MORPH Y": 0.45, "DRIFT": 0.2, "LEVEL": 1.0},
-         "SHP": FL("LP", 0.55, 0.1, 0.1, 0.0, 0.5, 0.1),
+        {"SRC": {"BANK": 0.34, "SCAN X": 0.3, "MORPH Y": 0.32, "DRIFT": 0.2, "LEVEL": 1.0},
+         "SHP": FL("LP", 0.4, 0.1, 0.1, 0.0, 0.5, 0.1),
          "MODA": TD("LOOP", 0.15, 0.5),
          "FX1": CHO(0.4, "CHORUS", 0.2, 0.4, 0.9), "FX2": REV("HALL", 0.8, 0.3, SHIMMER=0.1)},
         {"ATTACK": 0.4, "DECAY": 0.5, "SUSTAIN": 0.9, "RELEASE": 0.6, "VEL AMT": 0.2, "SPREAD": 0.7, "VINTAGE": 0.2},
@@ -82,7 +82,7 @@ def wave_presets():
 
     # BASS -------------------------------------------------------------------------------------------------------------- (SNAP BASS)
     W["WAVE BASS"] = N("WAVE BASS", "BASS", {"SRC": "WAVE", "SHP": "FILTER", "FX2": "REVERB"},
-        {"SRC": {"BANK": 0.0, "SCAN X": 0.15, "MORPH Y": 0.43, "DRIFT": 0.05, "AD ATK": 0.0, "AD DEC": 0.25, "AD>X": 0.45, "LEVEL": 1.0},
+        {"SRC": {"BANK": 0.0, "SCAN X": 0.03, "MORPH Y": 0.43, "DRIFT": 0.05, "AD ATK": 0.0, "AD DEC": 0.25, "AD>X": 0.35, "LEVEL": 1.0},
          "SHP": FL("LP", 0.5, 0.2, 0.2, 0.0, 0.7, 0.3),
          "FX2": REV("PLATE", 0.3, 0.1)},
         {"ATTACK": 0.0, "DECAY": 0.4, "SUSTAIN": 0.8, "RELEASE": 0.12, "VEL AMT": 0.5, "GLIDE": 0.1, "MODE": "MONO"},

@@ -79,8 +79,9 @@ def convert(q):
 
 
 def spec(src, name=None, cat=None, level=None, move="subtle", macros=None, edit=None, rows=(), lfo_tgt=None, k=(), voices=None,
-         summary="", drop=(), pool=None, kind="", note="", slots=None, win=None, lfo_set=None):
-    """one preset of the bank taken from an older one. k: four (label, sentence, "targets") for K1..K4; drop: converted targets to leave out (knob, dest)"""
+         summary="", drop=(), pool=None, kind="", note="", slots=None, win=None, lfo_set=None, rowfix=None, kscale=None):
+    """one preset of the bank taken from an older one. k: four (label, sentence, "targets") for K1..K4; drop: converted targets to leave out (knob, dest);
+    rowfix: a matrix row's amount changed, {(source, destination): amount}; kscale: four factors on every depth of the knob's targets (a tweak that widens a knob's range)"""
     q = copy.deepcopy(next(p for p in pool if p["name"] == src))
     if name:
         q["name"] = name
@@ -98,8 +99,12 @@ def spec(src, name=None, cat=None, level=None, move="subtle", macros=None, edit=
         q["fm1_voices"] = 1 if q["amp"].get("MODE") in ("MONO", "LEGATO") else 6
     if level is not None:
         q["amp"]["LEVEL"] = level
+    for r in q["matrix"]:               # rowfix: {(source, destination): new amount} for a row the older preset has (a tweak of a factory preset)
+        if rowfix and (r[0], r[1]) in rowfix:
+            r[2] = rowfix[(r[0], r[1])]
     tg, q["matrix"] = convert(q)
     tg = [t for t in tg if (t[0], t[1]) not in set(drop)]
+    q["_kscale"] = kscale
     return _finish(q, tg, src, rows, lfo_tgt, lfo_set, macros, k, move, summary, kind, note, win)
 
 
@@ -146,6 +151,7 @@ def _finish(q, tg, src, rows, lfo_tgt, lfo_set, macros, k, move, summary, kind, 
             out[i + 1].append((dest, dep, s, e, c))
     q["mtgt"] = []
     trimmed = []
+    ks = q.pop("_kscale", None) or (1, 1, 1, 1)
     for kk in (1, 2, 3, 4):
         lst = out[kk]
         n_extra = len(parse(k[kk - 1][2]))
@@ -154,8 +160,9 @@ def _finish(q, tg, src, rows, lfo_tgt, lfo_set, macros, k, move, summary, kind, 
         while len(conv) + len(extra) > 8:
             j = min(range(len(conv)), key=lambda i: abs(conv[i][1]))
             trimmed.append((kk, conv.pop(j)))
+        sc = ks[kk - 1]
         for dest, dep, s, e, c in conv + extra:
-            q["mtgt"].append([kk, dest, round(max(-1.27, min(1.27, dep)), 2), s, e, c])
+            q["mtgt"].append([kk, dest, round(max(-1.27, min(1.27, dep * sc)), 2), s, e, c])
     q["bank"] = 1
     q["bank45"] = {"labels": labs, "knobs": sens, "summary": summary, "move": move, "src": src, "kind": kind, "note": note,
                    "trimmed": [(a, b[0]) for a, b in trimmed], "win": win}
