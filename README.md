@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="assets/logo.svg"><img src="assets/logo.svg" alt="FM1 PHASE 2" width="560"></a>
+  <a href="assets/logo.svg"><img src="assets/logo.svg" alt="ModFM2" width="560"></a>
 </p>
 
 <p align="center"><b>A deep, moving-texture synthesizer firmware for the M-VAVE FM-1: one voice you can open all the way up.</b></p>
@@ -10,14 +10,16 @@
   <a href="https://joshcowley.github.io/FM1-Phase-2/install/"><b>Install from your browser</b></a> ·
   <a href="https://joshcowley.github.io/FM1-Phase-2/">Project page</a> ·
   <a href="https://joshcowley.github.io/FM1-Phase-2/manual/fm1.html">Manual</a> ·
-  <a href="prebuilt/phase2-2.49/">Firmware files</a> ·
+  <a href="prebuilt/modfm2-2.50/">Firmware files</a> ·
   <a href="firmware/fm1/rack/README.md">Developer log</a> ·
   <a href="https://github.com/JoshCowley/FM1-Phase-2/issues">Report a bug</a>
 </p>
 
 FM1 Phase 2 turns the FM-1 into **a polyphonic synth voice built for sound design and movement**: up to six voices across both of the FM-1's processor cores, a source → shaper → filter → amp chain built from **Braids, Rings and Plaits' wavetable engine**, two modulator slots (**Peaks, Tides, Grids** and a Maths-style **FUNC**), three LFOs, a four-lane **modulation sequencer**, a Euclidean **GATE PATTERN** generator, a **12-route modulation matrix** with a "via" on every route, and two effect slots (delay, reverb, chorus) into a master EQ, compressor and limiter. Every one of the **45 factory presets** puts a **macro on each of the four knobs** that drives four to eight parameters at once, from gentle movement at the bottom of its travel to glitch or wash at the top. On top of that: **JAM**, a perform mode that turns the upper keys into twelve playable effects moves; **scale chords, STYLE and RHYTHM**, which can play chords, a bass line and an arpeggio on three MIDI channels at once; a 64-step note sequencer with banks and a song; a **six-lane drum track** whose kick can **pump the synth like a sidechain compressor**; **USB audio in and out**; and full **MIDI in and out** with clock.
 
-> **Status: 2.49, pre-release.** Every build passes fm1-base's build checks and the project's computer tests (sound renders, timing, the simulator's page scripts). Hardware testing so far is on the author's own FM-1; 2.49's preset changes respond to the author's on-device listening notes; 2.49 itself has been tested on a computer only. If you try it, please [open an issue](https://github.com/JoshCowley/FM1-Phase-2/issues) with what you heard and saw: crackles, the CPU figure in the top strip, any page that misbehaves. Your saved user presets are kept across updates.
+> **ModFM2** is the new name for FM1 Phase 2. **2.50 works on newer FM-1s too** (the UC25HQ80 flash, `0xB36014`): the same sound as 2.49, rebuilt on an fm1-base that accepts both flash chips and sets up the newer screen.
+>
+> **Status: 2.50, pre-release.** Every build passes fm1-base's build checks and the project's computer tests (sound renders, timing, the simulator's page scripts). Hardware testing so far is on the author's own FM-1; 2.49's preset changes respond to the author's on-device listening notes; 2.49 itself has been tested on a computer only. If you try it, please [open an issue](https://github.com/JoshCowley/FM1-Phase-2/issues) with what you heard and saw: crackles, the CPU figure in the top strip, any page that misbehaves. Your saved user presets are kept across updates.
 
 ## Contents
 
@@ -153,9 +155,9 @@ The installer is fm1-base's open-source web installer. It checks the package's i
 
 ### Other ways
 
-- **Mac script**: [`prebuilt/phase2-2.49/install_fm1ph2_2.49.sh`](prebuilt/phase2-2.49/install_fm1ph2_2.49.sh) checks the package's SHA-256, fetches fm1-base's installer at a fixed version and installs over USB MIDI. Put the script and `fm1ph2-2.49.fwsc` in the same folder, then run `sh install_fm1ph2_2.49.sh`.
+- **Mac script**: [`prebuilt/modfm2-2.50/install_modfm2-2.50.sh`](prebuilt/modfm2-2.50/install_modfm2-2.50.sh) checks the package's SHA-256, fetches fm1-base's installer at a fixed version and installs over USB MIDI. Put the script and `fm1ph2-2.50.fwsc` in the same folder, then run `sh install_modfm2-2.50.sh`.
 - **By hand, any computer with Python**: `python3 fm1-base/tools/fm1_install.py fm1ph2-2.49.fwsc` (needs `pip install mido python-rtmidi`).
-- **Any other FM-1 installer** that accepts a `.fwsc` package: the file is [`prebuilt/phase2-2.49/fm1ph2-2.49.fwsc`](prebuilt/phase2-2.49/fm1ph2-2.49.fwsc), SHA-256 in `fm1ph2-2.49.fwsc.sha256`.
+- **Any other FM-1 installer** that accepts a `.fwsc` package: the file is [`prebuilt/modfm2-2.50/fm1ph2-2.50.fwsc`](prebuilt/modfm2-2.50/fm1ph2-2.50.fwsc), SHA-256 in `fm1ph2-2.50.fwsc.sha256`.
 
 ### Going back
 
@@ -209,7 +211,8 @@ The [manual](https://joshcowley.github.io/FM1-Phase-2/manual/fm1.html) covers ev
 
 | | |
 | --- | --- |
-| **Device** | M-VAVE FM-1 |
+| **Device** | M-VAVE FM-1, original and newer units |
+| **Flash chip** | Both: the original Puya P25Q80 (`0x856014`) and the UC25HQ80 (`0xB36014`) in FM-1s sold since autumn 2026. Builds before 2.50 only knew the first: on a newer FM-1 their saves stayed in RAM and they refused updates |
 | **Installer browser** | Chrome or Edge (desktop) on macOS, Windows, Linux or ChromeOS: anything with Web MIDI and SysEx |
 | **Not supported** | Safari and Firefox (no Web MIDI SysEx), USB hubs during an install, charge-only cables |
 | **Cable** | A USB data cable, plugged straight in |
@@ -243,7 +246,7 @@ The [manual](https://joshcowley.github.io/FM1-Phase-2/manual/fm1.html) covers ev
 | **Drums** | 6 lanes × 16 steps, 4 kits, patterns A–H, generators, KICK PUMP |
 | **MIDI** | USB MIDI in and out, clock in, three layer channels out, GM drums on channel 10 |
 | **USB audio** | In and out |
-| **Firmware** | 530,184 B image; package `fm1ph2-2.49.fwsc`, identity FM-1_79024900 |
+| **Firmware** | 530,184 B image; package `fm1ph2-2.50.fwsc`, identity FM-1_79025000 |
 
 ## Building
 

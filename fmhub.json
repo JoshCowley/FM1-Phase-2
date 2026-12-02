@@ -1,0 +1,7 @@
+{
+  "what": "A moving-texture synth from Mutable Instruments' open module code: Braids, Rings and Plaits wavetables, a 12-route mod matrix, macro knobs that sweep from gentle to glitch, a JAM perform mode, and a simple drum track whose kick pumps the synth like a sidechain.",
+  "kinds": ["synth"],
+  "author": "Josh Cowley",
+  "image": "docs/img/hub.png",
+  "color": "#5FD4FF"
+}

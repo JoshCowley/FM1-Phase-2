@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FM1 Phase 2 · custom firmware for the M-VAVE FM-1</title>
+<title>ModFM2 · custom firmware for the M-VAVE FM-1</title>
 <meta name="description" content="A deep, moving-texture synthesizer for the M-VAVE FM-1.">
 <style>
 :root{--bg:#0d0f14;--card:#151922;--fg:#e9edf3;--dim:#9aa3b2;--a1:#5fd4ff;--a2:#c58bff;--line:#262c38}
@@ -29,13 +29,13 @@ a{color:var(--a1)}
 footer{color:var(--dim);font-size:13px;border-top:1px solid var(--line);margin-top:48px;padding-top:18px}
 </style></head>
 <body><main>
-<img class="logo" src="img/logo.svg" alt="FM1 Phase 2">
+<img class="logo" src="img/logo.svg" alt="ModFM2">
 <p class="tag">A deep, moving-texture synthesizer for the M-VAVE FM-1.</p>
 <p class="sub">Braids, Rings and Plaits' wavetables · 12-route matrix · four macro knobs · JAM perform mode · drums with a kick sidechain · USB audio</p>
 <div class="cta"><a class="btn primary" href="install/">Install {{VERSION}} from your browser</a><a class="btn" href="manual/fm1.html">Manual</a><a class="btn" href="https://github.com/JoshCowley/FM1-Phase-2">Source on GitHub</a></div>
 <div class="status"><b>{{VERSION}}, pre-release.</b> Built and checked on a computer; hardware testing so far is on the author's own FM-1. Please report what you find in <a href='https://github.com/JoshCowley/FM1-Phase-2/issues'>Issues</a>.</div>
-<h2>Why FM1 Phase 2</h2>
-<p>Most FM-1 firmware turns it into a groovebox: tracks, a drum machine, patterns and songs. FM1 Phase 2 goes the other way and spends the FM-1 on one deep, editable instrument, with modulation at its heart and sounds that keep moving while you hold a chord.</p>
+<h2>Why ModFM2</h2>
+<p>Most FM-1 firmware turns it into a groovebox: tracks, a drum machine, patterns and songs. ModFM2 goes the other way and spends the FM-1 on one deep, editable instrument, with modulation at its heart and sounds that keep moving while you hold a chord.</p>
 <div class="grid"><div class="card"><h3>Every knob a macro</h3><p>Each of the 45 presets puts a macro on K1–K4 that drives four to eight parameters, from gentle movement to glitch or wash.</p></div><div class="card"><h3>Modulation everywhere</h3><p>3 LFOs, Peaks, Tides, Grids, a Maths-style FUNC, MSEQ, Euclidean gate lanes and a 12-route matrix with a via on every route.</p></div><div class="card"><h3>JAM</h3><p>Twelve playable moves on the upper keys (stutters, tape stop, wash, glitch, filter dives) while the lower keys keep playing.</p></div><div class="card"><h3>Drums that drive the synth</h3><p>A simple six-lane drum sequencer whose kick doubles as a sidechain trigger: KICK PUMP ducks the synth, and PUMP can modulate anything.</p></div><div class="card"><h3>A band from one hand</h3><p>STYLE plays chords, a bass line and an arpeggio on three MIDI channels, to the FM-1 or your other synths.</p></div><div class="card"><h3>USB audio and MIDI</h3><p>Record straight into a computer or phone, MIDI in and out with clock, macros on CC 20–23.</p></div></div>
 <h2>Screens</h2>
 <div class="shots"><figure><img src="img/fm1-matrix.png" alt="MATRIX" loading="lazy"><figcaption>MATRIX</figcaption></figure><figure><img src="img/fm1-style.png" alt="STYLE" loading="lazy"><figcaption>STYLE</figcaption></figure><figure><img src="img/fm1-rhythm.png" alt="RHYTHM" loading="lazy"><figcaption>RHYTHM</figcaption></figure></div>
@@ -47,6 +47,6 @@ footer{color:var(--dim);font-size:13px;border-top:1px solid var(--line);margin-t
 </ol>
 <p>Prefer a file? <a href="firmware/{{PKG}}">{{PKG}}</a> ({{BYTES}} bytes, identity {{PRODUCT}}), SHA-256 <code>{{SHA256}}</code>. Install it with fm1-base's <code>tools/fm1_install.py</code> or any FM-1 installer that takes a <code>.fwsc</code>.</p>
 <p><b>Going back</b>: the installer's <i>Back to the stock firmware</i> section, or M-VAVE's updater M-UPGRADE (m-vave.com → Downloads → PC Software). After two failed starts the FM-1 comes up in a safe mode that accepts an install. Custom firmware is installed at your own risk.</p>
-<p>Sister firmware: <a href='https://joshcowley.github.io/MODFM1/'>FM1 Rack</a>, the modular-voice build Phase 2 grew from.</p>
-<footer>FM1 Phase 2 is GPL-3.0, by Josh Cowley. Built on <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> (Charles Vestal) and Felucca / felucca-bsp (Leo Kuroshita, Hügelton Instruments); the installer is fm1-base's (MPL-2.0). Sound modules from Émilie Gillet's open-source Mutable Instruments code (MIT; Grids GPL-3.0). Not affiliated with or endorsed by M-VAVE, Mutable Instruments or Hügelton Instruments; M-VAVE, FM-1 and Mutable Instruments are trademarks of their owners.</footer>
+<p>Sister firmware: <a href='https://joshcowley.github.io/MODFM1/'>ModFM1</a>, the modular-voice build Phase 2 grew from.</p>
+<footer>ModFM2 is GPL-3.0, by Josh Cowley. Built on <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> (Charles Vestal) and Felucca / felucca-bsp (Leo Kuroshita, Hügelton Instruments); the installer is fm1-base's (MPL-2.0). Sound modules from Émilie Gillet's open-source Mutable Instruments code (MIT; Grids GPL-3.0). Not affiliated with or endorsed by M-VAVE, Mutable Instruments or Hügelton Instruments; M-VAVE, FM-1 and Mutable Instruments are trademarks of their owners.</footer>
 </main></body></html>

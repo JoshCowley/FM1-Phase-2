@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "fm1ph2",
+  "name": "FM1PH2",
+  "author": "Josh Cowley",
+  "license": "GPL-3.0",
+  "tagline": "a modular synth voice from Mutable Instruments modules",
+  "description": "ModFM2 (FM1 Phase 2) turns the M-VAVE FM-1 into a deep, moving-texture synth built from Mutable Instruments' open-source module code: Braids, Rings and Plaits' wavetable source, a filter, Peaks, Tides, Grids and a Maths-style function generator, a 12-route modulation matrix, three LFOs, delay, reverb and chorus. Every preset's four knobs are macros; JAM perform mode; a simple drum track whose kick pumps the synth like a sidechain. USB audio in and out. A pre-release.",
+  "tags": ["synth", "ambient", "experimental"],
+  "install": "https://joshcowley.github.io/FM1-Phase-2/install/",
+  "site": "https://joshcowley.github.io/FM1-Phase-2/",
+  "source": "https://github.com/JoshCowley/FM1-Phase-2",
+  "screenshot": "docs/img/hub.png",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["usb-audio-in", "usb-audio-out", "second-core", "velocity", "pressure", "screen-reader"]
+  },
+  "credits": "Mutable Instruments' open-source module code (github.com/pichenettes/eurorack)"
+}

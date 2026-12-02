@@ -15,7 +15,7 @@
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 WORK=${WORK:-$HOME/fm1-work}
-FM1BASE_REV=2d8ed748cdade582c65d9fc8d8cf17da4ddadec8    # fm1-base, as built and checked
+FM1BASE_REV=0a31f39f6cf4d263e34debda6ebf03375c799ffb    # fm1-base 29 Nov 2026: both flash parts (0x856014, 0xB36014), the newer FM-1s' panel
 EURORACK_REV=f4cfa7697095a28d292bff758beb51deb49b5a86   # pichenettes/eurorack
 
 say() { printf '\n== %s\n' "$*"; }
@@ -67,7 +67,7 @@ LOG="$WORK/build.log"
 say "the benchmark"
 (cd fm1-base && python3 tools/build.py ../MODFM1/firmware/fm1/bench) >> "$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
 say "FM1 Rack Lite"
-(cd fm1-base && python3 tools/build.py ../MODFM1/firmware/fm1/rack) >> "$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
+(cd fm1-base && python3 tools/build.py ../MODFM1/firmware/fm1/rack ${RELEASE:+--release "$RELEASE"}) >> "$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
 grep -E '^  (ok|FAIL)|^package' "$LOG" || true
 if grep -q 'warning: SDK' "$LOG"; then
   echo "build_packages: the SDK files are not the ones fm1-base was tested with (see $LOG): no packages copied. Don't install these."
@@ -76,7 +76,7 @@ fi
 
 OUTP="$REPO/firmware/packages"
 mkdir -p "$OUTP"
-for f in MODFM1/firmware/fm1/bench/build/fm1bench.fwsc FM1-Phase-2/firmware/fm1/rack/build/fm1ph2.fwsc; do
+for f in MODFM1/firmware/fm1/bench/build/fm1bench.fwsc MODFM1/firmware/fm1/rack/build/fm1ph2*.fwsc MODFM1/firmware/fm1/rack/build/firmware.json; do
   [ -f "$f" ] || { echo "build_packages: $f wasn't built: see the lines above"; exit 1; }
   cp "$f" "$OUTP/"
 done

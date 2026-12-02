@@ -1,9 +1,9 @@
 {
-  "name": "FM1 Phase 2",
-  "stem": "fm1-phase-2",
+  "name": "ModFM2",
+  "stem": "modfm2",
   "id_prefix": "FM-1_79",
   "repo": "https://github.com/JoshCowley/FM1-Phase-2",
-  "credits": "Its sound comes from Émilie Gillet's open-source Mutable Instruments module code. FM1 Phase 2 is by Josh Cowley.",
+  "credits": "Its sound comes from Émilie Gillet's open-source Mutable Instruments module code. ModFM2 (FM1 Phase 2) is by Josh Cowley.",
   "firmware_extra": ["LICENSE-MUTABLE-MIT.txt", "NOTICE.md"],
   "copy": {"web/manual": "manual"}
 }
