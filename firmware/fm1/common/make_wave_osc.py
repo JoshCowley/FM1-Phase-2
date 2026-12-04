@@ -92,9 +92,9 @@ class Osc {
     const float q = quantise ? 1.0f : 0.0f;
     const float tx = x01 * 6.9999f, ty = y01 * 6.9999f, tz = bank01 * 3.0f;
     if (fresh_) { xp_ = x_ = tx; yp_ = y_ = ty; zp_ = z_ = tz; fresh_ = false; }
-    // Plaits smooths the scan position twice: once a call (0.2, the bank 0.05, a call = 12 frames: here a block of 48 = four calls), then a per-sample
+    // Plaits smooths the scan position twice: once a call (0.2, the bank 0.05, a call = 12 frames: here a block of 96 = eight calls), then a per-sample
     // one-pole whose coefficient grows with the pitch (0.01 to 0.1; faster when quantised)
-    xp_ += 0.5904f * (tx - xp_); yp_ += 0.5904f * (ty - yp_); zp_ += 0.1855f * (tz - zp_);
+    xp_ += 0.8322f * (tx - xp_); yp_ += 0.8322f * (ty - yp_); zp_ += 0.3366f * (tz - zp_);   // 1 - 0.8^8 and 1 - 0.95^8 (2.51: blocks of 96; 0.5904 and 0.1855 were the four calls of a block of 48)
     float c = 2.0f * f0 * (4.0f - 3.0f * q);
     c = c < 0.01f ? 0.01f : c > 0.1f ? 0.1f : c;
     const float k = 1.0f - powf(1.0f - c, (float)size);   // the one-pole after `size` samples

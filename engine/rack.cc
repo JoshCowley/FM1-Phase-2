@@ -80,7 +80,8 @@ static const float SR = 48000.0f;
 // the FM-1: blocks of 48 (1 ms). Each module's code is fetched from flash about once a block, and on the FM-1 that,
 // not the samples, was most of Rings' and the reverb's time (bench 5-7, 12 Nov 2026: half the samples saved them
 // nothing), so twice the samples a block halves it. Every time in the engine is written against BLOCK.
-static const int BLOCK = 48;
+static const int BLOCK = 96;
+#define B2(a, b) (BLOCK >= 96 ? (b) : (a))   // 2.51: a constant tied to the block's length: (a) for blocks of 48 and under, (b) for blocks of 96 (the same time, two steps in one)
 #else
 static const int BLOCK = 24;
 #endif
@@ -106,7 +107,7 @@ static const bool FLT_ALWAYS = true;
 static const int FLT_SLOT = 1, FLT_P0 = 0, FLT_SWEEP = 23;   // the browser's engine keeps the FILTER module in the shaper slot
 static const bool FLT_ALWAYS = false;
 #endif
-static const float FLT_SWEEP_SEMIS = 60.0f, FLT_WET_STEP = 0.05f, FLT_TOP_SEMIS = 78.0f;
+static const float FLT_SWEEP_SEMIS = 60.0f, FLT_WET_STEP = 0.05f * (BLOCK / 48.0f), FLT_TOP_SEMIS = 78.0f;
 enum Slot { S_SRC, S_SHP, S_MODA, S_MODB, S_FX1, S_FX2, S_AMP, S_GLO, S_LFO, NSLOT };
 enum ModId { M_NONE = 0, M_PLAITS = 1, M_BRAIDS = 2, M_ELEMENTS = 3, M_GRAIN = 4, M_WAVE = 5 /* 2.48: Plaits' wavetable engine (Lite firmware only) */,
              M_RINGS = 10, M_WARPS = 11, M_FILTER = 12,
@@ -337,8 +338,8 @@ struct DrumVoice {
   braids_drum::DrumOscillator osc;
   float env, dec;               // the amplitude: 1 at the hit, times dec each frame
   float gl, gr, wl, wr;         // the hit's dry and wet gains, left and right
-  int16_t pitch, p1, p2;
-  uint8_t shape, active, model, fading;   // fading: cut (a choke, or stolen): dying away in 8 ms, not counted as sounding
+  int16_t pitch, p1, p2, pitch2;   // pitch2: the same note asked two octaves up (the oscillator is tuned for 96 kHz), for the 24 kHz render
+  uint8_t shape, active, model, fading, hr;   // hr (2.51): rendered at 24 kHz (the tonal models: KICK, STRUCK DRUM, STRUCK BELL, and a note within the oscillator's range)   // fading: cut (a choke, or stolen): dying away in 8 ms, not counted as sounding
   float last, off;              // the last sample sent (pre-gain), and a step still being smoothed away: a hit on a sounding voice starts from where it was
   // update 41 step 2: the KICK's sine body (a pitch that falls to its note) and click; the hat voice's sizzle (noise and metallic partials). Both ride the hit's envelope.
   float bph, bf, bfx, bfd, bg;  // body: phase, final frequency (cycles a frame), the excess above it, its fall a frame, level
@@ -571,7 +572,9 @@ enum { QB_RVMONO = 1,   // the reverb tank takes one sum of its two inputs (one 
        QB_RVPRE = 64,   // the reverb's input stage works on the sum: one pre-delay line, one LO CUT filter, one 16-bit round trip, not two (the tank only reads the sum)
        QB_RVAP4 = 128,  // the tank has one input allpass (a thinner start to the tail)
        QB_DSQ = 256,    // the delay's and the chorus's 16-bit lines are written cut, not rounded
-       QB_ALL = 511 };
+       // 2.51 (4 Dec 2026, Josh: "cut the sound quality by 30%"):
+       QB_VHALF = 512,  // the voices (Braids, WAVE, the OSC, the filter, AMP) are rendered at 24 kHz and the sum goes up through the halfband (only where the source's shape keeps its sound at half the rate)
+       QB_ALL = 1023 };
 #ifdef RACK_Q_FULL
 #define Q_DEFAULT 0
 #else
@@ -702,6 +705,31 @@ struct Half24Up {     // half a block at 24 kHz in, a block at 48 kHz out: each 
     }
   }
 };
+// 2.51 (QB_VHALF): the voices at 24 kHz. A voice whose source is Braids (a shape that keeps its sound at half the rate, VH_SHAPES) or WAVE, with no Rings after it and a note
+// that Braids can reach two octaves up (n + 24 <= 127), is rendered BLOCK / 2 samples a block into its core's 24 kHz sum (acc24_), the filter and AMP included (their
+// frequencies are doubled: the same Hz); the core's sum goes up through Half24Up once (voices24_flush), not once a voice. Other voices (and all of them with QB_VHALF off) add into
+// the 48 kHz sum as before. A voice may change sides from one block to the next (a note glides over the limit): the filter state is the same variables, a step at the change.
+static float acc24_[2][2][BLOCK / 2];      // [core][left, right]
+static uint8_t acc24_used_[2], acc24_live_[2];   // a voice wrote into it this block; the up-sampler's tail is still ringing (one more run, with zeros, then it is clear)
+static Half24Up up24_[2][2];
+// 2.51: the drum voices that keep their sound at half the rate (the tonal models) are rendered at 24 kHz into dacc_ (4 channels: the dry and wet sums) and go up through Half24Up once
+static float dacc_[4][BLOCK / 2]; static Half24Up dup_[4]; static uint8_t dacc_live_ = 0;
+// the Braids shapes (Mutable's numbers, after list_norm) that keep their sound when rendered at half the rate, and the highest note each one is rendered at 24 kHz (0: never). The ones whose
+// frequencies all follow the note keep it; not these: VOWL (22) and VOFO (23) (fixed formants in Hz: an octave lower), the digital filters, VOSIM, TOY, GRANULAR, SAW SWARM and MORPH (level or
+// spectrum off by 1 dB or more), HARMONICS above note 60, SINE TRIANGLE above 54 (aliasing). q30_shapes.py renders every shape at 48 and at 24 kHz at a ladder of notes and compares them
+static const uint8_t VH_NOTE_MAX[47] = {76, 0, 76, 54, 0, 76, 76, 72, 72, 72, 72, 76, 76, 76, 0, 76, 0, 0, 0, 0, 0, 0, 0, 0, 60, 72, 0, 72, 0, 0, 0, 0, 0, 0, 0, 0, 0, 68, 76, 0, 70, 0, 0, 0, 0, 0, 76};   // per Braids shape: the highest note rendered at 24 kHz (0: never); where each shape's spectrum and level stay within 0.5 dB of 48 kHz
+static inline bool vh_shape_ok(int shape, float note) { return shape >= 0 && shape < 47 && note <= (float)VH_NOTE_MAX[shape]; }
+static void voices24_reset() { memset(acc24_, 0, sizeof(acc24_)); memset(acc24_used_, 0, sizeof(acc24_used_)); memset(acc24_live_, 0, sizeof(acc24_live_)); memset(up24_, 0, sizeof(up24_)); memset(dacc_, 0, sizeof(dacc_)); memset(dup_, 0, sizeof(dup_)); dacc_live_ = 0; }
+static void voices24_flush(int core, float* ml, float* mr) {   // after a core's voices: its 24 kHz sum up to 48 kHz, into the 48 kHz sum
+  if (!acc24_used_[core]) {
+    if (!acc24_live_[core]) return;
+    memset(acc24_[core], 0, sizeof(acc24_[core]));
+  }
+  float tl[BLOCK], tr[BLOCK];
+  up24_[core][0].run(acc24_[core][0], tl); up24_[core][1].run(acc24_[core][1], tr);
+  for (int n = 0; n < BLOCK; ++n) { ml[n] += tl[n]; mr[n] += tr[n]; }
+  acc24_live_[core] = acc24_used_[core]; acc24_used_[core] = 0;
+}
 #else
 #define Q_ON(b) 0
 #define TANHF tanhf
@@ -972,7 +1000,7 @@ static void macro_update() {
 }
 // each block: the gliding parameters and macros a part of the way to their targets (about 5 ms to settle)
 static void glide_step() {
-  const float k = BLOCK >= 48 ? 0.2f : 0.1f;
+  const float k = BLOCK >= 96 ? 0.36f : BLOCK >= 48 ? 0.2f : 0.1f;   // (2.51: 1 - 0.8^2 for blocks of 96: the same settling time)
   for (int s = 0; s < NSLOT; ++s) {
     uint32_t g = glide_[s];
     while (g) {
@@ -1391,6 +1419,9 @@ EXPORT void init() {
   memset(base_, 0, sizeof(base_));
   memset(tgt_, 0, sizeof(tgt_)); memset(glide_, 0, sizeof(glide_)); memset(macro_gl_, 0, sizeof(macro_gl_));
   blk_pos_ = BLOCK; memset(blk_l_, 0, sizeof(blk_l_)); memset(blk_r_, 0, sizeof(blk_r_));
+#ifdef RACK_FM1
+  voices24_reset();
+#endif
   master_reset();   // none of the old patch's block left to play
   meta_clear();
   osc_defaults();
@@ -1450,7 +1481,7 @@ static void run_env(VoiceState& v) {
     a = clampf(a - va * v.vel * 0.5f + k, 0.0f, 1.0f); d = clampf(d + k, 0.0f, 1.0f); r = clampf(r + k, 0.0f, 1.0f);
   }
   if (v.stage == 7) {   // a stolen voice fading out (about 1.5 ms), then its new note starts from silence
-    v.env *= 0.3f;
+    v.env *= B2(0.3f, 0.09f);
     if (v.env > 0.003f) return;
     v.env = 0.0f;
     if (!v.gate) { v.stage = 0; v.active = false; return; }   // the new note was already let go: drop it
@@ -1749,7 +1780,7 @@ static void run_lfos() {
       case 2: v = 1.0f - ph * 2.0f; break;
       case 3: v = ph < 0.5f ? 1.0f : -1.0f; break;
       case 4: v = lfo_sh_[l]; break;
-      default: v = lfo_raw_[l] + (lfo_sh_[l] - lfo_raw_[l]) * 0.05f; break;
+      default: v = lfo_raw_[l] + (lfo_sh_[l] - lfo_raw_[l]) * B2(0.05f, 0.0975f); break;
     }
     lfo_raw_[l] = v;
     if (uni) v = v * 0.5f + 0.5f;
@@ -1782,18 +1813,18 @@ static inline float osc_blep(float t, float dt) {   // PolyBLEP: the step's corn
   if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
   return 0.0f;
 }
-static void osc_mix(int i, const VoiceState& v, float note, float* buf, float* aux, bool stereo, const float* paux = nullptr) {
+static void osc_mix(int i, const VoiceState& v, float note, float* buf, float* aux, bool stereo, const float* paux = nullptr, int nb = BLOCK) {   // (2.51: nb = BLOCK / 2 for a voice at 24 kHz)
   float lvl = P(S_AMP, OSC_LVL, &v), main = P(S_AMP, OSC_MAIN, &v);
-  if (main < 0.9999f) for (int n = 0; n < BLOCK; ++n) { buf[n] *= main; if (stereo) aux[n] *= main; }
+  if (main < 0.9999f) for (int n = 0; n < nb; ++n) { buf[n] *= main; if (stereo) aux[n] *= main; }
   float al = paux ? P(S_AMP, OSC_AUX, &v) : 0.0f;   // Plaits' AUX output, mixed in on its own level
-  if (al > 0.0001f) for (int n = 0; n < BLOCK; ++n) { buf[n] += paux[n] * al; if (stereo) aux[n] += paux[n] * al; }
+  if (al > 0.0001f) for (int n = 0; n < nb; ++n) { buf[n] += paux[n] * al; if (stereo) aux[n] += paux[n] * al; }
   if (lvl <= 0.0001f) return;
   int wave = PI(S_AMP, OSC_WAVE, &v);
   float on = note + floorf(P(S_AMP, OSC_OCT, &v) + 0.5f) * 12.0f + floorf(P(S_AMP, OSC_SEMI, &v) + 0.5f) + P(S_AMP, OSC_FINE, &v);
-  float dt = clampf(440.0f * SemitonesToRatio(on - 69.0f) / SR, 0.00001f, 0.45f);
+  float dt = clampf(440.0f * SemitonesToRatio(on - 69.0f) / (nb == BLOCK ? SR : SR * 0.5f), 0.00001f, 0.45f);
   float pw = wave == 3 ? 0.5f : P(S_AMP, OSC_PW, &v), ph = osc_ph_[i], g = lvl * 0.5f;
   uint32_t r = osc_rng_[i] ? osc_rng_[i] : 0x9E3779B9u + (uint32_t)i;
-  for (int n = 0; n < BLOCK; ++n) {
+  for (int n = 0; n < nb; ++n) {
     float s;
     switch (wave) {
       case 0: { float y = ph < 0.5f ? 16.0f * ph * (0.5f - ph) : -16.0f * (ph - 0.5f) * (1.0f - ph);
@@ -1960,7 +1991,7 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
   int ti = (int)(v.cur_note + 0.5f); ti = ti < 0 ? 0 : ti > 127 ? 127 : ti;
   float vint = 0.0f;
   if (vintage_ > 0.0f) {   // each voice its own small tuning error, a slow drift, and each note a little of its own
-    vdrift_[i] += (randf() * 2.0f - 1.0f) * 0.01f; vdrift_[i] *= 0.999f;
+    vdrift_[i] += (randf() * 2.0f - 1.0f) * B2(0.01f, 0.014137f); vdrift_[i] *= B2(0.999f, 0.998001f);   // (2.51: two blocks of 48 in one: the same spread, the same time)
     vint = vintage_ * (card_[i] * 0.06f + clampf(vdrift_[i], -1.0f, 1.0f) * 0.05f + v.rnd * 0.02f);
   }
   float note = v.cur_note + tune_[ti] + bend_ + vint + mod_sum(-1, 0, &v) * 12.0f;
@@ -1969,6 +2000,8 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
   // ---- SRC
   int src = mod_id_[S_SRC];
   const float* paux = nullptr;
+  bool hr = false;   // 2.51 (QB_VHALF): this voice is rendered at 24 kHz (decided in its source's branch, where its pitch and its rate and bit settings are known)
+  int NB = BLOCK;    // the samples of this voice's block: BLOCK, or BLOCK / 2 at 24 kHz
 #ifndef RACK_NO_PLAITS
   if (src == M_PLAITS) {
     plaits::Patch p; plaits::Modulations m;
@@ -2000,13 +2033,21 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
   if (src == M_BRAIDS) {
     braids::MacroOscillator& b = braids_[i];
     b.set_shape((braids::MacroOscillatorShape)list_norm(M_BRAIDS, PI(S_SRC, 0, &v)));
-    v.drift += (randf() * 2.0f - 1.0f) * 0.02f; v.drift *= 0.995f;
+    v.drift += (randf() * 2.0f - 1.0f) * B2(0.02f, 0.02821f); v.drift *= B2(0.995f, 0.990025f);
     float n2 = note + v.drift * P(S_SRC, 3, &v) * 0.6f;
     // page 3-4: OCTAVE, FINE, and the internal AD envelope (as Braids' |\ settings) on TIMBRE, COLOR, pitch and level
     run_benv(v);
     float oct = P(S_SRC, 8, &v), fine = P(S_SRC, 9, &v), et = P(S_SRC, 12, &v), ec = P(S_SRC, 13, &v), ep = P(S_SRC, 14, &v);
     if (oct != 0.0f || fine != 0.0f || ep != 0.0f) n2 += floorf(oct + 0.5f) * 12.0f + fine + v.benv * ep * 24.0f;
-    b.set_pitch((int16_t)clampf((n2 + 12.0f) * 128.0f, 0, 16383));   // Braids is tuned for 96 kHz: run at 48 kHz it sounds an octave low, so it is asked for an octave up
+    static const int bits_tab[] = { 2, 3, 4, 6, 8, 12, 16 };
+    static const int rate_div[] = { 12, 6, 3, 2, 1, 1 };
+    int bits = bits_tab[PI(S_SRC, 4, &v)], div = rate_div[PI(S_SRC, 5, &v)];
+#ifdef RACK_FM1
+    // 2.51 QB_VHALF: at 24 kHz when the shape keeps its sound, nothing follows that needs 48 kHz (Rings), the note is within Braids' range two octaves up, and the sample-rate
+    // reducer's hold is a whole number of 24 kHz samples (not 3)
+    if (Q_ON(QB_VHALF) && mod_id_[S_SHP] != M_RINGS && div != 3 && n2 + 24.0f <= 100.0f && vh_shape_ok(list_norm(M_BRAIDS, PI(S_SRC, 0, &v)), n2)) { hr = true; NB = BLOCK / 2; div = div > 1 ? div / 2 : 1; }
+#endif
+    b.set_pitch((int16_t)clampf((n2 + (hr ? 24.0f : 12.0f)) * 128.0f, 0, 16383));   // Braids is tuned for 96 kHz: run at 48 kHz it sounds an octave low, so it is asked for an octave up (two at 24 kHz)
     float tb = P(S_SRC, 1, &v), cl = P(S_SRC, 2, &v);
     if (et != 0.0f) tb = clampf(tb + v.benv * et, 0.0f, 1.0f);
     if (ec != 0.0f) cl = clampf(cl + v.benv * ec, 0.0f, 1.0f);
@@ -2014,17 +2055,14 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
     bool vca = PI(S_SRC, 15, &v) == 1;
     if (v.retrig) b.Strike();
     int16_t buf[BLOCK]; uint8_t sync[BLOCK]; memset(sync, 0, sizeof(sync));
-    for (int h = 0; h < BLOCK; h += 24) b.Render(sync + h, buf + h, BLOCK - h < 24 ? BLOCK - h : 24);   // Braids' largest call: 24
-    static const int bits_tab[] = { 2, 3, 4, 6, 8, 12, 16 };
-    static const int rate_div[] = { 12, 6, 3, 2, 1, 1 };
-    int bits = bits_tab[PI(S_SRC, 4, &v)], div = rate_div[PI(S_SRC, 5, &v)];
+    for (int h = 0; h < NB; h += 24) b.Render(sync + h, buf + h, NB - h < 24 ? NB - h : 24);   // Braids' largest call: 24
     float sign = P(S_SRC, 6, &v);
     int16_t held = buf[0];
     const float slvl = P(S_SRC, 7, &v);   // (2.38: once a block, not once a sample: the same value)
     if (bits == 16 && div == 1 && !(sign > 0.01f)) {   // the usual case (2.38): the samples as they are
-      for (int n = 0; n < BLOCK; ++n) vbuf_[n] = (buf[n] / 32768.0f) * slvl;
+      for (int n = 0; n < NB; ++n) vbuf_[n] = (buf[n] / 32768.0f) * slvl;
     } else
-    for (int n = 0; n < BLOCK; ++n) {
+    for (int n = 0; n < NB; ++n) {
       if (n % div == 0) held = buf[n];
       int32_t s = held;
       if (bits < 16) { int sh = 16 - bits; s = (s >> sh) << sh; }
@@ -2032,11 +2070,11 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
       if (sign > 0.01f) f = f * (1.0f - sign) + sign * f * fabsf(f) * 1.6f;
       vbuf_[n] = f * slvl;
     }
-    if (vca) for (int n = 0; n < BLOCK; ++n) vbuf_[n] *= v.benv;
+    if (vca) for (int n = 0; n < NB; ++n) vbuf_[n] *= v.benv;
 #ifdef HAVE_WAVE
   } else if (src == M_WAVE) {   // 2.48: BANK SCAN X MORPH Y DRIFT | BITS RATE SIGN LEVEL | OCTAVE FINE AD ATK AD DEC | AD>X AD>Y AD>PTCH AD VCA | LOWPASS QUANT
     rackwave::Osc& w = wave_[i];
-    v.drift += (randf() * 2.0f - 1.0f) * 0.02f; v.drift *= 0.995f;
+    v.drift += (randf() * 2.0f - 1.0f) * B2(0.02f, 0.02821f); v.drift *= B2(0.995f, 0.990025f);
     float n2 = note + v.drift * P(S_SRC, 3, &v) * 0.6f;
     run_benv(v);
     float oct = P(S_SRC, 8, &v), fine = P(S_SRC, 9, &v), ex = P(S_SRC, 12, &v), ey = P(S_SRC, 13, &v), ep = P(S_SRC, 14, &v);
@@ -2046,20 +2084,23 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
     if (ey != 0.0f) sy += v.benv * ey;
     sx = clampf(sx, 0.0f, 1.0f); sy = clampf(sy, 0.0f, 1.0f); bank = clampf(bank, 0.0f, 1.0f);
     if (v.retrig) w.Strike();
-    float f0 = 0.0091666667f * exp2f((clampf(n2, -20.0f, 130.0f) - 69.0f) * (1.0f / 12.0f));
-    f0 = clampf(f0, 0.00002f, 0.45f);
-    float wb[BLOCK];
-    w.Render(f0, sx, sy, bank, PI(S_SRC, 17, &v) == 1, P(S_SRC, 16, &v), wb, BLOCK);
     static const int bits_tab[] = { 2, 3, 4, 6, 8, 12, 16 };
     static const int rate_div[] = { 12, 6, 3, 2, 1, 1 };
     int bits = bits_tab[PI(S_SRC, 4, &v)], div = rate_div[PI(S_SRC, 5, &v)];
+#ifdef RACK_FM1
+    if (Q_ON(QB_VHALF) && mod_id_[S_SHP] != M_RINGS && div != 3 && n2 + 24.0f <= 100.0f) { hr = true; NB = BLOCK / 2; div = div > 1 ? div / 2 : 1; }   // 2.51: at 24 kHz (the note, 2 x f0, still within the table's range)
+#endif
+    float f0 = 0.0091666667f * exp2f((clampf(n2, -20.0f, 130.0f) - 69.0f) * (1.0f / 12.0f));
+    f0 = clampf(f0, 0.00002f, 0.45f);
+    float wb[BLOCK];
+    w.Render(hr ? f0 * 2.0f : f0, sx, sy, bank, PI(S_SRC, 17, &v) == 1, P(S_SRC, 16, &v), wb, NB);
     float sign = P(S_SRC, 6, &v);
     const float slvl = P(S_SRC, 7, &v) * WAVE_GAIN;
     if (bits == 16 && div == 1 && !(sign > 0.01f)) {
-      for (int n = 0; n < BLOCK; ++n) vbuf_[n] = wb[n] * slvl;
+      for (int n = 0; n < NB; ++n) vbuf_[n] = wb[n] * slvl;
     } else {
       int16_t held = 0;
-      for (int n = 0; n < BLOCK; ++n) {
+      for (int n = 0; n < NB; ++n) {
         if (n % div == 0) { float c = clampf(wb[n] * WAVE_GAIN, -1.0f, 1.0f); held = (int16_t)(c * 32767.0f); }
         int32_t sm = held;
         if (bits < 16) { int sh = 16 - bits; sm = (sm >> sh) << sh; }
@@ -2068,7 +2109,7 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
         vbuf_[n] = f * P(S_SRC, 7, &v);
       }
     }
-    if (PI(S_SRC, 15, &v) == 1) for (int n = 0; n < BLOCK; ++n) vbuf_[n] *= v.benv;
+    if (PI(S_SRC, 15, &v) == 1) for (int n = 0; n < NB; ++n) vbuf_[n] *= v.benv;
 #endif
 #ifdef RACK_WITH_GRAIN
   } else if (src == M_GRAIN) {
@@ -2105,8 +2146,8 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
 #else
   bool stereo = src == M_ELEMENTS;
 #endif
-  osc_mix(i, v, note, vbuf_, vaux_, stereo, paux);   // OSC, the source's MAIN LVL and Plaits' AUX LVL
-  if (!stereo) memcpy(vaux_, vbuf_, BLOCK * sizeof(float));
+  osc_mix(i, v, note, vbuf_, vaux_, stereo, paux, NB);   // OSC, the source's MAIN LVL and Plaits' AUX LVL
+  if (!stereo) memcpy(vaux_, vbuf_, NB * sizeof(float));
 
   // ---- SHP
   int shp = mod_id_[S_SHP];
@@ -2198,7 +2239,7 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
     float sweep = P(FLT_SLOT, FLT_SWEEP, &v);
     if (sweep != 0.0f) semis += sweep * FLT_SWEEP_SEMIS;
     float fraw = 440.0f * SemitonesToRatio(semis - 69.0f + 60.0f) / SR;
-    float f = clampf(fraw, 0.0001f, 0.45f);
+    float f = clampf(hr ? fraw * 2.0f : fraw, 0.0001f, 0.45f);   // (2.51: the same Hz at half the rate: twice the fraction of it)
     float q = 0.5f + reso * reso * 25.0f;
     float post = gdb != 0.0f ? powf(10.0f, gdb * 12.0f / 20.0f) : 1.0f;
     bool four = type == 3;
@@ -2218,12 +2259,12 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
       svf_[i].set_f_q<FREQUENCY_FAST>(f, four ? 0.5f + reso * reso * 4.0f : q);
       if (four) svf2_[i].set_f_q<FREQUENCY_FAST>(f, 0.6f + reso * reso * 20.0f);
       float g = flt_g_[i], norm = flt_norm_[i], post1 = post;
-      const float dgr = (g1 - g) * (1.0f / BLOCK), dnr = (norm1 - norm) * (1.0f / BLOCK), dpo = (post1 - flt_post_[i]) * (1.0f / BLOCK);
+      const float dgr = (g1 - g) * (1.0f / NB), dnr = (norm1 - norm) * (1.0f / NB), dpo = (post1 - flt_post_[i]) * (1.0f / NB);
       post = flt_post_[i];
       flt_g_[i] = g1; flt_norm_[i] = norm1; flt_post_[i] = post1;
       const bool xf = wet0 < 1.0f || wet1 < 1.0f;
-      float w = wet0; const float dw = (wet1 - wet0) * (1.0f / BLOCK);
-      for (int n = 0; n < BLOCK; ++n) {
+      float w = wet0; const float dw = (wet1 - wet0) * (1.0f / NB);
+      for (int n = 0; n < NB; ++n) {
         g += dgr; norm += dnr; post += dpo; w += dw;
         float in = (vbuf_[n] + vaux_[n]) * 0.5f, xg = in * g, x;
         switch (sat) {
@@ -2262,11 +2303,18 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
   float gl = gain * sqrtf(0.5f * (1.0f - pan)), gr = gain * sqrtf(0.5f * (1.0f + pan));
   // the gain ramps across the block from the last block's: a step every 24 samples clicked on fast attacks,
   // releases and plucks (10 Nov 2026)
-  float l0 = v.gl0 * 1.41f, r0 = v.gr0 * 1.41f, dl = (gl - v.gl0) * (1.41f / BLOCK), dr = (gr - v.gr0) * (1.41f / BLOCK);
+  float l0 = v.gl0 * 1.41f, r0 = v.gr0 * 1.41f, dl = (gl - v.gl0) * (1.41f / NB), dr = (gr - v.gr0) * (1.41f / NB);
   {   // (update 42: the same sums; the gain that stands still (a held note, nothing moving it) without its two ramp additions, and the buffers said apart so no sample is read again)
-    float* __restrict ml = mix_l; float* __restrict mr = mix_r; const float* __restrict vb = vbuf_; const float* __restrict va = vaux_;
-    if (dl == 0.0f && dr == 0.0f) { for (int n = 0; n < BLOCK; ++n) { ml[n] += vb[n] * l0; mr[n] += va[n] * r0; } }
-    else for (int n = 0; n < BLOCK; ++n) { l0 += dl; r0 += dr; ml[n] += vb[n] * l0; mr[n] += va[n] * r0; }
+    float* ml = mix_l; float* mr = mix_r;
+#ifdef RACK_FM1
+    if (hr) {   // 2.51: into the core's 24 kHz sum, cleared by its first voice of the block
+      if (!acc24_used_[core]) { memset(acc24_[core], 0, sizeof(acc24_[core])); acc24_used_[core] = 1; }
+      ml = acc24_[core][0]; mr = acc24_[core][1];
+    }
+#endif
+    float* __restrict mlr = ml; float* __restrict mrr = mr; const float* __restrict vb = vbuf_; const float* __restrict va = vaux_;
+    if (dl == 0.0f && dr == 0.0f) { for (int n = 0; n < NB; ++n) { mlr[n] += vb[n] * l0; mrr[n] += va[n] * r0; } }
+    else for (int n = 0; n < NB; ++n) { l0 += dl; r0 += dr; mlr[n] += vb[n] * l0; mrr[n] += va[n] * r0; }
   }
   v.gl0 = gl; v.gr0 = gr;
 }
@@ -2298,14 +2346,15 @@ static float lim_buf_l_[64], lim_buf_r_[64]; static int lim_w_ = 0;
 // 2.36: the same peak from the block's own structure (run_master is called with exactly BLOCK samples, and the window is BLOCK long): the largest of the
 // previous block's last (BLOCK - 1 - n) samples and this block's first n + 1 is the window's largest, the same value as the queue's. lim_sfx_[k] = the
 // largest |sample| of the previous block from k to its end (lim_sfx_[BLOCK] = 0: nothing there, after a reset or before the first block).
-static float lim_sfx_[BLOCK + 1];
+static const int LW = 48;   // the limiter's window (1 ms); a block of 96 (2.51) is two of them
+static float lim_sfx_[LW + 1];
 #ifdef RACK_BENCH_AB
 // the benchmark's A/B (set_lim_fast(0)): the falling queue of 2.35 again
 static float lim_qv_[64]; static uint32_t lim_qi_[64], lim_qh_ = 0, lim_qt_ = 0, lim_n_ = 0;
 static bool lim_fast_ = true;
 EXPORT void set_lim_fast(int on) { lim_fast_ = on != 0; lim_qh_ = lim_qt_ = 0; memset(lim_sfx_, 0, sizeof(lim_sfx_)); }
 #endif
-static_assert(BLOCK == 48, "the limiter's look-ahead window is one block");
+static_assert(BLOCK % LW == 0, "the limiter's look-ahead window divides the block");
 // a new patch (init): nothing of the old one's sound left in the master's filters, compressor and limiter
 static void master_reset() {
   for (int c = 0; c < 2; ++c) for (int b = 0; b < 3; ++b) eq_[c][b].z1 = eq_[c][b].z2 = 0.0f;
@@ -2318,11 +2367,12 @@ static void master_reset() {
 }
 EXPORT void set_master_fx(float low, float mid, float high, float comp) { eq_db_[0] = low; eq_db_[1] = mid; eq_db_[2] = high; comp_amt_ = comp; }
 // 2.36: the master gain (mg), the limiter and the soft clip in one pass when the EQ is flat and the compressor off (the usual case): the same multiplications in the same order
-static void run_master(float* l, float* r, float mg) {
+static void run_master(float* l0, float* r0, float mg) {
+  float* const l = l0; float* const r = r0;
   // EQ: the gains glide, the filters are re-designed only when they move
   bool flat = true;
   for (int b = 0; b < 3; ++b) {
-    if (fabsf(eq_cur_[b] - eq_db_[b]) > 0.01f) { eq_cur_[b] += (eq_db_[b] - eq_cur_[b]) * 0.2f;
+    if (fabsf(eq_cur_[b] - eq_db_[b]) > 0.01f) { eq_cur_[b] += (eq_db_[b] - eq_cur_[b]) * B2(0.2f, 0.36f);
       static const float f[3] = { 150.0f, 1000.0f, 5000.0f }, q[3] = { 0.707f, 0.9f, 0.707f };
       for (int c = 0; c < 2; ++c) eq_[c][b].set(b == 0 ? 0 : b == 1 ? 1 : 2, f[b], eq_cur_[b], q[b]); }
     if (fabsf(eq_cur_[b]) > 0.01f) flat = false;
@@ -2379,9 +2429,10 @@ static void run_master(float* l, float* r, float mg) {
     }
   } else
 #endif
-  {
-    float cur[BLOCK], pre = 0.0f;
-    for (int n = 0; n < BLOCK; ++n) {
+  for (int o = 0; o < BLOCK; o += LW) {
+    float* l = l0 + o; float* r = r0 + o;
+    float cur[LW], pre = 0.0f;
+    for (int n = 0; n < LW; ++n) {
       const float xl = l[n] * gm, xr = r[n] * gm;
       lim_buf_l_[lim_w_] = xl; lim_buf_r_[lim_w_] = xr;
       const float ax = fabsf(xl), ay = fabsf(xr); float a = ax > ay ? ax : ay; if (!(a == a)) a = 0.0f;   // (update 42: no libm call; a NaN on one side gives 0, as a NaN on both did)
@@ -2395,8 +2446,8 @@ static void run_master(float* l, float* r, float mg) {
       lim_w_ = (lim_w_ + 1) & 63;
     }
     float m = 0.0f;
-    lim_sfx_[BLOCK] = 0.0f;
-    for (int n = BLOCK - 1; n >= 0; --n) { if (cur[n] > m) m = cur[n]; lim_sfx_[n] = m; }
+    lim_sfx_[LW] = 0.0f;
+    for (int n = LW - 1; n >= 0; --n) { if (cur[n] > m) m = cur[n]; lim_sfx_[n] = m; }
   }
   lim_gr_db_ = -20.0f * log10f(lim_gain_ + 1e-6f);
 }
@@ -2545,26 +2596,39 @@ static void drums_render() {
   DrumBus& d = *drum_;
   float (*o)[BLOCK] = d.out[drum_w_];
   memset(o, 0, sizeof(d.out[0]));
+#ifdef RACK_FM1
+  bool dused = false;
+#endif
   for (int i = 0; i < DR_N; ++i) {
     DrumVoice& v = d.v[i];
     if (!v.active) continue;
     int16_t buf[BLOCK]; uint8_t sync[BLOCK]; memset(sync, 0, sizeof(sync));
+#ifdef RACK_FM1
+    const bool hr = v.hr != 0;
+    if (hr && !dused) { memset(dacc_, 0, sizeof(dacc_)); dused = true; }
+#else
+    const bool hr = false;
+#endif
+    const int NBd = hr ? BLOCK / 2 : BLOCK;
+    const float stp = hr ? 2.0f : 1.0f;                      // a 24 kHz sample is two 48 kHz ones: the per-sample rates are doubled, the per-sample factors squared
+    const float decv = hr ? v.dec * v.dec : v.dec, offd = hr ? 0.985f * 0.985f : 0.985f, cdec = hr ? 0.9794f * 0.9794f : 0.9794f, bfdv = hr ? v.bfd * v.bfd : v.bfd;
+    float* oc0 = hr ? dacc_[0] : o[0]; float* oc1 = hr ? dacc_[1] : o[1]; float* oc2 = hr ? dacc_[2] : o[2]; float* oc3 = hr ? dacc_[3] : o[3];
     // as MacroOscillator::RenderDigital drives the digital oscillator: its parameters, pitch and shape each call, 24 frames at most
-    for (int h = 0; h < BLOCK; h += 24) {
+    for (int h = 0; h < NBd; h += 24) {
       v.osc.set_parameters(v.p1, v.p2);
-      v.osc.set_pitch(v.pitch);
+      v.osc.set_pitch(hr ? v.pitch2 : v.pitch);
       v.osc.set_shape((braids::DigitalOscillatorShape)v.shape);
-      v.osc.Render(sync + h, buf + h, BLOCK - h < 24 ? BLOCK - h : 24);
+      v.osc.Render(sync + h, buf + h, NBd - h < 24 ? NBd - h : 24);
     }
     float e = v.env, off = v.off, x = v.last;
     float bph = v.bph, bfx = v.bfx, cph = v.cph, cenv = v.cenv, hp = v.hp, r1 = v.r1, r2 = v.r2, olp = v.olp;
     uint32_t rng = v.rng;
-    for (int n = 0; n < BLOCK; ++n) {
+    for (int n = 0; n < NBd; ++n) {
       float ex = 0.0f, os = buf[n] * (1.0f / 32768.0f);
       if (v.bg > 0.0f) {      // KICK: the sine body (pitch falling to its note) and the click
-        bph += v.bf + bfx; bfx *= v.bfd; if (bph >= 1.0f) bph -= 1.0f;
+        bph += (v.bf + bfx) * stp; bfx *= bfdv; if (bph >= 1.0f) bph -= 1.0f;
         ex = drum_sin(bph) * v.bg;
-        if (cenv > 1.0e-3f) { cph += 0.0458f; if (cph >= 1.0f) cph -= 1.0f; ex += drum_sin(cph) * cenv * v.cg; cenv *= 0.9794f; }
+        if (cenv > 1.0e-3f) { cph += 0.0458f * stp; if (cph >= 1.0f) cph -= 1.0f; ex += drum_sin(cph) * cenv * v.cg; cenv *= cdec; }
         ex *= e;
       } else if (v.sg > 0.0f) {   // HATS: noise high-passed at about 6 kHz, a short ring at 9.4 kHz, four metallic partials (5.3 7.1 8.6 10.9 kHz)
         rng = rng * 1664525u + 1013904223u;
@@ -2579,13 +2643,20 @@ static void drums_render() {
         ex = (0.55f * h + 0.02f * ring + 0.10f * m) * v.sg * e;
       }
       x = os * e + off + ex;   // (off: the step a hit on a sounding voice left, falling away in about 1.5 ms: no click)
-      e *= v.dec; off *= 0.985f;
-      o[0][n] += x * v.gl; o[1][n] += x * v.gr; o[2][n] += x * v.wl; o[3][n] += x * v.wr;
+      e *= decv; off *= offd;
+      oc0[n] += x * v.gl; oc1[n] += x * v.gr; oc2[n] += x * v.wl; oc3[n] += x * v.wr;
     }
     if (off > -1.0e-6f && off < 1.0e-6f) off = 0.0f;
     v.env = e; v.off = off; v.last = x; v.bph = bph; v.bfx = bfx; v.cph = cph; v.cenv = cenv; v.hp = hp; v.r1 = r1; v.r2 = r2; v.olp = olp; v.rng = rng;
     if (e < DRUM_END && off == 0.0f) v.active = 0;
   }
+#ifdef RACK_FM1
+  if (dused || dacc_live_) {   // the 24 kHz voices up to 48 kHz, into the buses (a last run with zeros while the up-sampler's tail rings)
+    if (!dused) memset(dacc_, 0, sizeof(dacc_));
+    for (int c = 0; c < 4; ++c) { float tt[BLOCK]; dup_[c].run(dacc_[c], tt); for (int n = 0; n < BLOCK; ++n) o[c][n] += tt[n]; }
+    dacc_live_ = dused;
+  }
+#endif
   // the drum bus' ceiling: transparent to 0.6 of full scale, then a soft knee that never reaches 1 (the master's own limiter comes after the effects)
   for (int c = 0; c < 4; ++c)
     for (int n = 0; n < BLOCK; ++n) {
@@ -2792,6 +2863,7 @@ static void par_job(uint32_t) {
   uint32_t t0 = ticks_ ? ticks_() : 0;
   memset(par_l_, 0, sizeof(par_l_)); memset(par_r_, 0, sizeof(par_r_));
   for (int i = par_from_; i < nvoices_; ++i) render_voice(i, par_l_, par_r_, 1);
+  voices24_flush(1, par_l_, par_r_);   // 2.51: the voices rendered at 24 kHz, up to 48 kHz and into this core's sum
 #ifdef HAVE_DRUMS
   if (drum_in_job_) { drums_render(); ++drum_blk_job_; }   // FM1 Phase 2 step 1
 #endif
@@ -2835,6 +2907,7 @@ static void render_voices() {
   early_work();
   uint32_t tv0 = ticks_ ? ticks_() : 0;
   for (int i = 0; i < par_from_; ++i) render_voice(i, blk_l_, blk_r_);
+  voices24_flush(0, blk_l_, blk_r_);
   if (ticks_) { lv_u_now_ = ticks_() - tv0; int a = 0; for (int i = 0; i < par_from_; ++i) a += (vs_[i].active || vs_[i].stage) ? 1 : 0; lv_a1_ = (uint8_t)a; }   // 2.46: what the first core's own voices took
   if (shared) {
     uint32_t t0 = ticks_ ? ticks_() : 0;
@@ -2870,12 +2943,15 @@ static void run_rings_shared() {
   for (int n = 0; n < BLOCK; ++n) x48[n] = rings_ex_[n];
   rdown.run(x48, in);
   rings::PerformanceState ps;
-  ps.strum = rings_qn_ > 0;   // one strum a block (0.5 ms): a chord's notes follow each other that far apart
-  if (ps.strum) { rings_note_ = rings_q_[0]; for (int k = 1; k < rings_qn_; ++k) rings_q_[k - 1] = rings_q_[k]; --rings_qn_; }
   ps.internal_exciter = PI(S_SHP, 10, v) == 1; ps.internal_strum = false; ps.internal_note = false;
-  ps.tonic = 0.0f; ps.note = rt != 0.0f || rf != 0.0f ? rings_note_ + floorf(rt + 0.5f) + rf : rings_note_;
-  ps.fm = 0.0f; ps.chord = PI(S_SHP, 11, v);
-  r.Process(ps, rp, in, o1, o2, BLOCK / 2);
+  ps.tonic = 0.0f; ps.fm = 0.0f; ps.chord = PI(S_SHP, 11, v);
+  // Rings takes at most 24 samples (1 ms at its 24 kHz) a call: a block of 96 is two calls, each with its own strum (one a millisecond: a chord's notes follow each other that far apart, as with blocks of 48)
+  for (int c = 0; c < BLOCK / 2; c += 24) {
+    ps.strum = rings_qn_ > 0;
+    if (ps.strum) { rings_note_ = rings_q_[0]; for (int k = 1; k < rings_qn_; ++k) rings_q_[k - 1] = rings_q_[k]; --rings_qn_; }
+    ps.note = rt != 0.0f || rf != 0.0f ? rings_note_ + floorf(rt + 0.5f) + rf : rings_note_;
+    r.Process(ps, rp, in + c, o1 + c, o2 + c, 24);
+  }
   rup1.run(o1, w1); rup2.run(o2, w2);
   for (int n = 0; n < BLOCK; ++n) {
     float c = (w1[n] + w2[n]) * 0.5f;
@@ -3015,7 +3091,7 @@ static void process_block_() {
   glide_step();
   float bpm = base_[S_GLO][0] > 1.0f ? base_[S_GLO][0] : 112.0f;
   clk_advance(BLOCK / SR * bpm / 60.0f * 4.0f);
-  for (int i = 0; i < NEXT; ++i) ext_cur_[i] += (ext_tgt_[i] - ext_cur_[i]) * ext_slew_[i];
+  for (int i = 0; i < NEXT; ++i) ext_cur_[i] += (ext_tgt_[i] - ext_cur_[i]) * (BLOCK >= 96 ? ext_slew_[i] * (2.0f - ext_slew_[i]) : ext_slew_[i]);   // (2.51: two blocks of 48 in one)
   run_lfos();
   run_mod(0); run_mod(1);
   if (shrink_to_) {   // fewer voices: once the ones going have faded out
@@ -3144,6 +3220,8 @@ EXPORT void drum_hit(int voice, int model, float note, float p1, float p2, float
   v.model = (uint8_t)model; v.fading = 0;
   v.shape = (uint8_t)DM_SHAPE[model];
   v.pitch = (int16_t)clampf((note + 12.0f) * 128.0f, 0.0f, 16383.0f);   // as the synth's Braids voice: tuned for 96 kHz, asked an octave up
+  v.pitch2 = (int16_t)clampf((note + 24.0f) * 128.0f, 0.0f, 16383.0f);
+  v.hr = 0;
   v.p1 = (int16_t)(clampf(p1, 0.0f, 1.0f) * 32767.0f); v.p2 = (int16_t)(clampf(p2, 0.0f, 1.0f) * 32767.0f);
   decay = clampf(decay, 0.02f, 4.0f);
   v.bg = v.cg = v.sg = 0.0f;
@@ -3158,6 +3236,10 @@ EXPORT void drum_hit(int voice, int model, float note, float p1, float p2, float
   }
   v.dec = expf(-6.9077553f / (decay * SR));
   v.env = 1.0f;
+#ifdef RACK_FM1
+  // the tonal models only: a noise at half the rate puts the same power in half the band (+3 dB below 12 kHz), so SNARE, the noises and the CYMBAL stay at 48 kHz
+  v.hr = (Q_ON(QB_VHALF) && v.sg == 0.0f && (model == DM_KICK || model == DM_STRUCK_DRUM || model == DM_STRUCK_BELL) && note + 24.0f <= 100.0f) ? 1 : 0;
+#endif
   level = clampf(level, 0.0f, 2.0f); send = clampf(send, 0.0f, 1.0f); pan = clampf(pan, -1.0f, 1.0f);
   const float pl = pan > 0.0f ? 1.0f - pan : 1.0f, pr = pan < 0.0f ? 1.0f + pan : 1.0f;
   v.gl = level * (1.0f - send) * pl; v.gr = level * (1.0f - send) * pr; v.wl = level * send * pl; v.wr = level * send * pr;

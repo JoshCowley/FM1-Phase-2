@@ -146,7 +146,7 @@ static const char *const RINGS_MODEL[6] = {"MODAL", "SYMPATH", "STRING", "FM VOI
 /* c2off: a 2 CORES case with the Clouds-on-the-second-core arrangement switched off at run time (rk_fx_core2(0)): update 8's, the voices split, Clouds on the first core */
 /* v1 (update 10): a 2 CORES case with the voices above the fourth kept on the first core (rk_fx_core2_voices(0)): update 9's arrangement, for comparison */
 /* kit, dv, ease (step 1 of the drum track): a DRUMS case: the kit struck every step (1 cheap, 2 rich), its voices (3 or 4), IF BUSY = CLOUD on (the guard: Clouds' DENSITY held at 0.9) */
-typedef struct { uint8_t group, preset, notes, grains, cl, c2off, v1, kit, dv, ease, ab, mov, ms, kmax, rvs, limold, qold; int8_t minus; uint8_t ch[4][3]; float chv[4]; const char *name; } bcase_t;
+typedef struct { uint8_t group, preset, notes, grains, cl, c2off, v1, kit, dv, ease, ab, mov, ms, kmax, rvs, limold, qold, nt; int8_t minus; uint8_t ch[4][3]; float chv[4]; const char *name; } bcase_t;
 
 #ifdef NCASE_MAX
 #elif defined(BENCH_MSALL)
@@ -354,7 +354,7 @@ static void bc_qpairs(void)
 /* 2.48: every factory preset on two cores, as the engine is: six voices (NAME x6), four (NAME x4), a mono preset one note (NAME x1): the names of the older runs' engine rows,
  * so a CSV compares with fm1-bench-q45 and later row for row */
 static char bank_nm[2][NPRESETS][24], bank_nm1[2][NPRESETS][28];
-static void bc_bank(void)
+static void bc_bank(int twins)
 {
     int i, nv;
     for (i = P_PLAYED; i < NPRESETS; i++)
@@ -367,6 +367,7 @@ static void bc_bank(void)
             *d = 0;
             bc_add(G_CORES2, i, PRESETS[i].mode ? 1 : nv ? 4 : 6, bank_nm[nv][i]);
         }
+    if (!twins) return;
     /* the one-core twins (the PRESETS group, NAME x6 1C and so on): bench_host checks each two-core case against its twin, and the pair shows what the second core buys */
     for (i = P_PLAYED; i < NPRESETS; i++)
         for (nv = 0; nv < 2; nv++) {
@@ -394,7 +395,7 @@ static int bench_preset_index(const char *name)
     }
     return -1;
 }
-static void bc_wave(void)
+__attribute__((unused)) static void bc_wave(void)
 {
     static const char *const SFX[6] = {" 1C", " 2C still", " 2C moving", " 2C K1", " 2C +CHEAP", " 1C +CHEAP"};
     int w, t, k;
@@ -416,6 +417,26 @@ static void bc_wave(void)
     }
 }
 
+/* 2.51 (q30): every polyphonic preset as a chord with the drum track: NAME x6 +CHEAP and NAME x4 +CHEAP on two cores, the CHEAP kit's three voices struck every step (the bank above has the
+ * same chords without drums: NAME x6 and NAME x4, the same names the older CSVs use). The cost of the drums in a preset is the +CHEAP row minus its plain row. */
+static char q30_nm[2][NPRESETS][28];
+static void bc_q30(void)
+{
+    int i, nv, k;
+    for (i = P_PLAYED; i < NPRESETS; i++) {
+        if (PRESETS[i].mode) continue;
+        for (nv = 0; nv < 2; nv++) {
+            const char *src = PRESETS[i].name, *suf = nv ? " x4 +CHEAP" : " x6 +CHEAP";
+            char *d = q30_nm[nv][i];
+            while (*src) *d++ = *src++;
+            while (*suf) *d++ = *suf++;
+            *d = 0;
+            k = bc_add(G_CORES2, i, nv ? 4 : 6, q30_nm[nv][i]);
+            bcases[k].kit = 1; bcases[k].dv = 3; bcases[k].nt = 1;   /* three voices: the engine lets at most three drum voices sound at once (rack_host 12i); nt: no one-core twin (the host check skips it) */
+        }
+    }
+}
+
 static void bench_cases(void)
 {
     int i, k, base;
@@ -424,8 +445,8 @@ static void bench_cases(void)
     {   /* 2.48 (25 Nov 2026): the bank on two cores, and the wavetable presets and TIDE PAD on their own (the CLOUDS group is gone with Clouds: its enum slot is the WAVE group's).
          * This is the whole list, on the device and on a computer (BENCH_FULL): the older module cases below it, written for 2.47 and before (the Clouds ones among them), are no longer
          * generated; they are kept in this file as 2.47 had them */
-        bc_bank();
-        bc_wave();
+        bc_bank(1);
+        bc_q30();
         return;
     }
     /* the engine with no source: envelopes, matrix, LFOs, master, for one voice */

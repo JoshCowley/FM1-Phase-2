@@ -22,7 +22,7 @@
 #define DT_FTZ() ((void)0)
 #endif
 
-#define DT_BLK 48
+#define DT_BLK 96   /* 2.51: the engine's block (was 48: with blocks of 96 a call of 48 frames renders every second call, and the per-call times were 0 and double) */
 #define DT_N 1500
 #define DT_PASS 5
 static uint32_t dt_clk(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint32_t)((uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec); }

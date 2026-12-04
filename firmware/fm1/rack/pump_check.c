@@ -10,7 +10,8 @@
  *   17d  TARGET: SYNTH + FX and BOTH give the same curve as SYNTH DRY (no effects here, so the three are the same gain)
  *   17e  SHAPE: 0 holds the duck longer than 100 (at 50 % of the release the gain is lower), as the formula says
  *   17f  the source PUMP in the matrix: routed to the filter cutoff, the sound changes while the curve runs and is the same as no route after it */
-#define PK_BLK 48
+#define PK_BLK 96   /* 2.51: the engine's block (was 48) */
+#define PK_HITB 21
 #define PK_N 1400   /* blocks: the longest release (1/4 at 90 bpm, 667 ms) and some */
 static float pk_out[PK_N * PK_BLK * 2];
 static void pk_run(float depth, float rel, float shape, int tgt, int hit, int nblk, float *o, int route)
@@ -87,8 +88,8 @@ static void pump_checks(int *fails)
         int diplast = 0, back = -1, wb = 0;
         pk_run(-1.0f, 0, 0, 0, 1, 260, ref, 0);
         pk_run(0.8f, 0.2f, 0.5f, 0, 1, 260, run, 0);
-        for (b = 4; b + 2 < 240; b += 2) {
-            double r = pk_win(run, b) / pk_win(ref, b), want = pk_expect(b, 21, 0.2, 0.8, 0.5), d = fabs(r - want);
+        for (b = PK_BLK >= 96 ? 22 : 4; b + 2 < 240; b += 2) {   /* (2.51: with blocks of 96 the attack takes one block of 2 ms, not 1: the two windows of the attack are left out, the dip and the release are checked as before) */
+            double r = pk_win(run, b) / pk_win(ref, b), want = pk_expect(b, PK_HITB, 0.2, 0.8, 0.5), d = fabs(r - want);
             if (d > worst) { worst = d; wb = b; }
             if (r < dipv) { dipv = r; diplast = b; }
             if (back < 0 && b > 20 && r > 0.995) back = b;

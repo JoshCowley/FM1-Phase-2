@@ -330,7 +330,7 @@ int main(int argc, char **argv)
         int c2, c1, worst_k = -1;
         float worst = 0;
         for (c2 = 0; c2 < bncases; c2++) {
-            if (bcases[c2].group != G_CORES2 || bcases[c2].ms)
+            if (bcases[c2].group != G_CORES2 || bcases[c2].ms || bcases[c2].nt)
                 continue;
             for (c1 = 0; c1 < bncases; c1++)
                 if (bcases[c1].group != G_CORES2 && bcases[c1].preset == bcases[c2].preset
