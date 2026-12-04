@@ -156,7 +156,7 @@
 
 ## Install
 
-Web installer: https://joshcowley.github.io/FM1-Phase-2/install/ (Chrome or Edge). On a Mac: put `fm1ph2-2.51.fwsc` and `install_fm1ph2_2.51.sh` in one folder and run `sh install_fm1ph2_2.51.sh`. The script checks SHA-256 `c5c959788e33aa385cfe07f8dd035dea205f3985609071dc53da9a063be0c9a4` first and keeps saved user presets.
+Web installer: https://joshcowley.github.io/FM1-Phase-2/install/ (Chrome or Edge). On a Mac: put `fm1ph2-2.51.fwsc` and `install_modfm2-2.51.sh` in one folder and run `sh install_modfm2-2.51.sh`. The script checks SHA-256 `48b7d00b39b6eb3cb7712c08f76af632c184ab967215b534a4ef1958199ddefe` first and keeps saved user presets.
 
 ## Known issues
 

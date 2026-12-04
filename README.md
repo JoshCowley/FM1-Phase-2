@@ -10,7 +10,7 @@
   <a href="https://joshcowley.github.io/FM1-Phase-2/install/"><b>Install from your browser</b></a> ·
   <a href="https://joshcowley.github.io/FM1-Phase-2/">Project page</a> ·
   <a href="https://joshcowley.github.io/FM1-Phase-2/manual/fm1.html">Manual</a> ·
-  <a href="prebuilt/modfm2-2.50/">Firmware files</a> ·
+  <a href="prebuilt/modfm2-2.51/">Firmware files</a> ·
   <a href="firmware/fm1/rack/README.md">Developer log</a> ·
   <a href="https://github.com/JoshCowley/FM1-Phase-2/issues">Report a bug</a>
 </p>
@@ -19,12 +19,12 @@ FM1 Phase 2 turns the FM-1 into **a polyphonic synth voice built for sound desig
 
 > **ModFM2** is the new name for FM1 Phase 2. **2.50 works on newer FM-1s too** (the UC25HQ80 flash, `0xB36014`): the same sound as 2.49, rebuilt on an fm1-base that accepts both flash chips and sets up the newer screen.
 >
-> **Status: 2.50, pre-release.** Every build passes fm1-base's build checks and the project's computer tests (sound renders, timing, the simulator's page scripts). Hardware testing so far is on the author's own FM-1; 2.49's preset changes respond to the author's on-device listening notes; 2.49 itself has been tested on a computer only. If you try it, please [open an issue](https://github.com/JoshCowley/FM1-Phase-2/issues) with what you heard and saw: crackles, the CPU figure in the top strip, any page that misbehaves. Your saved user presets are kept across updates.
+> **Status: 2.51, pre-release.** Every build passes fm1-base's build checks and the project's computer tests (sound renders, timing, the simulator's page scripts). Hardware testing so far is on the author's own FM-1; 2.49's preset changes respond to the author's on-device listening notes; 2.49 itself has been tested on a computer only. If you try it, please [open an issue](https://github.com/JoshCowley/FM1-Phase-2/issues) with what you heard and saw: crackles, the CPU figure in the top strip, any page that misbehaves. Your saved user presets are kept across updates.
 
 ## Contents
 
 1. [Why FM1 Phase 2: a synth, not a groovebox](#why-fm1-phase-2-a-synth-not-a-groovebox)
-2. [What's new in 2.49](#whats-new-in-249)
+2. [What's new in 2.51](#whats-new-in-251)
 3. [Screenshots](#screenshots)
 4. [Features](#features)
 5. [Install](#install)
@@ -48,7 +48,13 @@ Most custom firmware for the FM-1 turns it into a **groovebox**: several tracks,
 - **Sounds that move on their own.** The factory bank is built around textural movement: hold a chord with your hands off and the sound keeps evolving; turn a knob and it travels from subtle to wild.
 - **Drums are there to drive the synth, not replace it.** The drum track is deliberately simple (six lanes, 16 steps, four kits), and its kick doubles as a **sidechain trigger** for a pumping synth.
 
-## What's new in 2.49
+## What's new in 2.51
+
+- **Lower sound quality for less CPU,** so chords with the drum track running overload less. Voices whose oscillator shape allows it, and the tonal drums (kick, struck drum, bell), run at 24 kHz. Audio is processed in 96-frame blocks. On a computer this is 21 to 26% less DSP work across the 45 presets with 4 to 6-note chords and drums; it has not yet been measured on an FM-1. Presets that can't run at half rate (vowels, Rings, SAW SWARM) save less.
+- **The sound:** levels match within about 0.5 dB in nearly all cases, the top end rolls off a little earlier, and a little more high-frequency grit (from the half-rate voices) sits above 16 kHz.
+- Built on the same fm1-base as 2.50, so it runs on newer FM-1s too.
+
+## In 2.49
 
 - **19 factory presets revised from on-device listening.** Many sounds were too bright, harsh or boxy, and some too loud.
   - **Tweaked**: WARM PAD, SILK STRINGS, WAVE PAD, VOX PAD, VOWEL PAD, TIDE PAD, HORN SECT, SHIMMER PAD, ROTARY ORGAN, SANSULA, MOOG BASS and WAVE BASS: darker and less harsh, WAVE BASS with more low end and fewer boxy mids, WARM PAD, VOX PAD and TIDE PAD quieter, and knob ranges widened or narrowed where they did too much or too little.
@@ -155,9 +161,9 @@ The installer is fm1-base's open-source web installer. It checks the package's i
 
 ### Other ways
 
-- **Mac script**: [`prebuilt/modfm2-2.50/install_modfm2-2.50.sh`](prebuilt/modfm2-2.50/install_modfm2-2.50.sh) checks the package's SHA-256, fetches fm1-base's installer at a fixed version and installs over USB MIDI. Put the script and `fm1ph2-2.50.fwsc` in the same folder, then run `sh install_modfm2-2.50.sh`.
+- **Mac script**: [`prebuilt/modfm2-2.51/install_modfm2-2.51.sh`](prebuilt/modfm2-2.51/install_modfm2-2.51.sh) checks the package's SHA-256, fetches fm1-base's installer at a fixed version and installs over USB MIDI. Put the script and `fm1ph2-2.50.fwsc` in the same folder, then run `sh install_modfm2-2.50.sh`.
 - **By hand, any computer with Python**: `python3 fm1-base/tools/fm1_install.py fm1ph2-2.49.fwsc` (needs `pip install mido python-rtmidi`).
-- **Any other FM-1 installer** that accepts a `.fwsc` package: the file is [`prebuilt/modfm2-2.50/fm1ph2-2.50.fwsc`](prebuilt/modfm2-2.50/fm1ph2-2.50.fwsc), SHA-256 in `fm1ph2-2.50.fwsc.sha256`.
+- **Any other FM-1 installer** that accepts a `.fwsc` package: the file is [`prebuilt/modfm2-2.51/fm1ph2-2.51.fwsc`](prebuilt/modfm2-2.51/fm1ph2-2.51.fwsc), SHA-256 in `fm1ph2-2.50.fwsc.sha256`.
 
 ### Going back
 
@@ -246,7 +252,7 @@ The [manual](https://joshcowley.github.io/FM1-Phase-2/manual/fm1.html) covers ev
 | **Drums** | 6 lanes × 16 steps, 4 kits, patterns A–H, generators, KICK PUMP |
 | **MIDI** | USB MIDI in and out, clock in, three layer channels out, GM drums on channel 10 |
 | **USB audio** | In and out |
-| **Firmware** | 530,184 B image; package `fm1ph2-2.50.fwsc`, identity FM-1_79025000 |
+| **Firmware** | 532,068 B image; package `fm1ph2-2.51.fwsc`, identity FM-1_79025100 |
 
 ## Building
 

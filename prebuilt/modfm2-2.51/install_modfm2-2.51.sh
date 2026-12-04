@@ -1,20 +1,20 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0
 # FM1 Phase 2: licensed GPL-3.0, see LICENSE; third-party code and its licences: NOTICE.md.
-# Installs FM1 Phase 2 2.51 (quality cut for CPU (voices and tonal drums at 24 kHz, 96-frame blocks); 4 Dec 2026) on an FM-1 connected to this Mac by USB.
-#   sh /Users/josh/Documents/iClaude/Projects/FM1-Rack/install_fm1ph2_2.51.sh
+# Installs ModFM2 2.51 (lower sound quality for less CPU; 4 Dec 2026) on an FM-1 connected to this Mac by USB.
+#   sh /Users/josh/Documents/iClaude/Projects/FM1-Rack/install_modfm2-2.51.sh
 # Put this script and fm1ph2-2.51.fwsc together in Projects/FM1-Rack first.
 # Plug the FM-1 straight into the Mac (no hub), and quit anything else using MIDI (DAWs, browser MIDI tabs).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 PKG="$HERE/fm1ph2-2.51.fwsc"
-SUM=c5c959788e33aa385cfe07f8dd035dea205f3985609071dc53da9a063be0c9a4
+SUM=48b7d00b39b6eb3cb7712c08f76af632c184ab967215b534a4ef1958199ddefe
 FM1BASE="$HOME/fm1-work/fm1-base"
-REV=c8e05997ce970875038156d2bbd69e712eac1543   # the fm1-base this package was built with
+REV=0a31f39f6cf4d263e34debda6ebf03375c799ffb   # the fm1-base this package was built with (both flash parts)
 
 echo "== 1/4 checking the package"
 [ -f "$PKG" ] || { echo "Can't find $PKG"; exit 1; }
-[ "$(shasum -a 256 "$PKG" | cut -d' ' -f1)" = "$SUM" ] || { echo "fm1ph2-2.51.fwsc isn't the file that was built: stop, tell Claude"; exit 1; }
+[ "$(shasum -a 256 "$PKG" | cut -d' ' -f1)" = "$SUM" ] || { echo "fm1ph2-2.51.fwsc isn't the file that was built: stop: download it again"; exit 1; }
 echo "   ok"
 
 echo "== 2/4 the installer's MIDI library"
@@ -35,7 +35,7 @@ python3 tools/fm1_install.py --info || {
   echo "The FM-1 wasn't found. Check: it's on, plugged straight into the Mac, nothing else has its MIDI port open. Then run this again."
   exit 1; }
 echo
-echo "Installing FM1 Phase 2 2.51. Don't unplug the FM-1 until this says it's done."
+echo "Installing ModFM2 2.51. Don't unplug the FM-1 until this says it's done."
 python3 tools/fm1_install.py "$PKG"
 echo
 echo "Done. Your saved user presets are kept."
