@@ -108,7 +108,7 @@ def round1(pool):
 
     a(S("FX DEEP DRONE", name="DEEP DRONE", cat="PAD", move="bold", level=0.25,
         slots={"MODA": "TIDES"},
-        edit={"MODA": TD("LOOP", 0.04, 0.5, 0.0, 0.7), "LFO": LF(("SINE", 0.05), ("DRIFT", 0.08), ("TRI", 0.06))},
+        edit={"SRC": {"MODEL": "SUB/", "OCTAVE": 0}, "MODA": TD("LOOP", 0.04, 0.5, 0.0, 0.7), "LFO": LF(("SINE", 0.05), ("DRIFT", 0.08), ("TRI", 0.06))},
         lfo_tgt=[("SHP.CUTOFF", 0.06), ("PAN", 0.15), ("PITCH", 0.004), None, ("SRC.TIMBRE", 0.05), None],
         rows=[["A TIDES", "SHP.CUTOFF", 0.3, "M2"], ["A TIDE+", "SRC.COLOR", 0.3, "M2"], ["RANDOM", "PITCH", 0.0]],
         macros=[0.5, 0.2, 0.5, 0.3],
