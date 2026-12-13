@@ -145,7 +145,7 @@ HOME shows the sound as its **signal path**: a tile for every stage in use, in o
 
 ### Memory and safety
 
-45 factory presets plus INIT and **15 user slots** with names and categories, a library to browse, copy and rename them, and saved drum kits and sequencer banks. An optional **VOICE GUARD** drops a voice instead of glitching when the processor is overloaded (off by default, so every preset plays its full voices).
+50 factory presets plus INIT and **15 user slots** with names and categories, a library to browse, copy and rename them, and saved drum kits and sequencer banks. An optional **VOICE GUARD** drops a voice instead of glitching when the processor is overloaded (off by default, so every preset plays its full voices).
 
 ## Install
 
@@ -246,7 +246,7 @@ The [manual](https://joshcowley.github.io/FM1-Phase-2/manual/fm1.html) covers ev
 | **Modulators** | Peaks, Tides, Grids, FUNC; 3 LFOs; MSEQ (4 × 16 steps); GATE PATTERN (2 Euclid lanes); 2 envelopes; PUMP |
 | **Matrix** | 12 routes with amount and via, plus the knob layer and two direct targets per LFO |
 | **Effects** | Two slots of delay, reverb or chorus; master EQ, compressor and limiter |
-| **Presets** | 45 factory + INIT, 15 user slots |
+| **Presets** | 50 factory + INIT, 15 user slots |
 | **Performance** | JAM (12 moves), scale chords, STYLE, RHYTHM, arpeggiator with Turing mode, 13 tunings |
 | **Sequencer** | 8 banks of up to 64 steps (6 notes a step), 16-row song, live and step recording |
 | **Drums** | 6 lanes × 16 steps, 4 kits, patterns A–H, generators, KICK PUMP |

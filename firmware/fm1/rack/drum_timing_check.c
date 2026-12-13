@@ -213,7 +213,7 @@ static int dt_cli(int argc, char **argv)
 static int dt_by_name(const char *n) { int q; for (q = 0; q < NPRESETS; q++) if (!strcmp(PRESETS[q].name, n)) return q; return -1; }
 static void dt_checks(int *fails)
 {
-    static const char *const HEAVY[4] = {"TIDE PAD", "ATMOSPHERE", "STRING BLOOM", "ROTARY ORGAN"};
+    static const char *const HEAVY[4] = {"TEMPLE GONG", "NEBULA", "CELTIC HARP", "CRYSTAL"};   /* (13 Dec 2026: the bank of 50: Rings with its reverb, Rings after the cloud, the wavetable into Rings, the wavetable with Tides and the shimmer) */
     double k = dt_k();
     int i, bad14a = 0, bad14b = 0;
     /* 14a: drums stopped cost nothing: with drum_run(1) and no hit, no block is rendered by either core (exact), and the time is the same as with no drum calls (within 4 %: host noise) */
@@ -222,9 +222,9 @@ static void dt_checks(int *fails)
         int n3, n4;
         dt_t a, b;
         for (i = 0; i < 2; i++) {
-            int p = i == 0 ? -1 : dt_by_name("ATMOSPHERE");
+            int p = i == 0 ? -1 : dt_by_name("NEBULA");
             a = dt_run(p, 4, 0); b = dt_run(p, 4, 1);
-            if (b.c1 > a.c1 * 1.04 + 20.0 || b.c2 > a.c2 * 1.04 + 20.0) { printf("14a %s: drum_run(1), no hit: first core %.1f vs %.1f, second core %.1f vs %.1f points   FAIL\n", p < 0 ? "INIT" : "ATMOSPHERE", dt_pts(b.c1, k), dt_pts(a.c1, k), dt_pts(b.c2, k), dt_pts(a.c2, k)); bad14a++; }
+            if (b.c1 > a.c1 * 1.04 + 20.0 || b.c2 > a.c2 * 1.04 + 20.0) { printf("14a %s: drum_run(1), no hit: first core %.1f vs %.1f, second core %.1f vs %.1f points   FAIL\n", p < 0 ? "INIT" : "NEBULA", dt_pts(b.c1, k), dt_pts(a.c1, k), dt_pts(b.c2, k), dt_pts(a.c2, k)); bad14a++; }
         }
         rk_seed(0x21u); rk_set_worker(hc2_cpu_run, hc2_cpu_wait); rk_set_worker_ex(hc2_cpu_sync, hc2_cpu_on); hc2_mode = HC2_DEFER;
         cl_patch(32, 0, 0); rk_set_voices(4); for (i = 0; i < 4; i++) rk_note_on(48.0f + 4.0f * (float)i, 0.8f);
@@ -235,7 +235,7 @@ static void dt_checks(int *fails)
         rk_core_stats(&j1, &w1, &i1);
         if (rk_drum_status(3) != n3 || rk_drum_status(4) != n4 || rk_drum_status(0) != 0) { printf("14a drum_run(1) and no hit: %d blocks rendered in a job, %d on the first core, %d voices sounding   FAIL\n", rk_drum_status(3) - n3, rk_drum_status(4) - n4, rk_drum_status(0)); bad14a++; }
         hc2_stop();
-        printf("14a drums stopped: no block rendered (job 0, first core 0), and the two cores' time with drum_run(1) and no hit equals the time with no drum calls (INIT and ATMOSPHERE): %s\n", bad14a ? "FAIL" : "ok");
+        printf("14a drums stopped: no block rendered (job 0, first core 0), and the two cores' time with drum_run(1) and no hit equals the time with no drum calls (INIT and NEBULA): %s\n", bad14a ? "FAIL" : "ok");
     }
     /* 14b: the drums playing on a heavy preset with four voices held: the first core's block (the slower of the two cores) stays under the overload guard's 90 % (99th percentile; rack_core.c
      * rc_overload), the first core's own work is not more than the preset's own plus 25 points, and a block with a hit is not a spike (the worst block with a hit within 1.25 x the worst without) */

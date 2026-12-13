@@ -1098,7 +1098,14 @@ void app_init(void)
             set.preset = (uint8_t)(NPRESETS + set.preset - OLD_NPRESETS);
         else
             set.preset = 0;
-        set.rsv |= 1;
+        set.rsv |= 1 | 4;                     /* (its numbers are this bank's now, so the step below is not for it) */
+    }
+    if (!(set.rsv & 4)) {                     /* (13 Dec 2026) a record from the 45-preset bank (INIT and 45): a user slot keeps its slot, now after the bank of 50; */
+        if (set.preset >= B45_NPRESETS && set.preset < B45_NPRESETS + NUSER)   /* a factory number keeps its number, a sound of the new bank */
+            set.preset = (uint8_t)(NPRESETS + set.preset - B45_NPRESETS);
+        else if (set.preset >= B45_NPRESETS)
+            set.preset = 0;
+        set.rsv |= 4;
     }
     if (set.preset >= NPRESETS + NUSER || set.octave < -3 || set.octave > 3 || set.voices > RC_MAXV) {
         set.preset = 0;
@@ -1122,7 +1129,7 @@ void app_init(void)
     dr_load_store();
     if (set.preset >= NPRESETS && !us.used[set.preset - NPRESETS])
         set.preset = 0;
-    rc_set_guard((set.rsv >> 1) & 1);         /* the VOICE GUARD (update 63): OFF unless saved ON (rsv bit 1; bit 0 is the bank marker) */
+    rc_set_guard((set.rsv >> 1) & 1);         /* the VOICE GUARD (update 63): OFF unless saved ON (rsv bit 1; bit 0 is the 45-preset bank's marker, bit 2 the bank of 50's) */
     pal_set(GI(G_DISP));                      /* the palette (update 55: NORMAL or DAYLIGHT) */
     load_entry(set.preset);
     vz.t0 = vz.at_ms = plat_ms();

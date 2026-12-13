@@ -32,6 +32,15 @@ KEYLEN = {"set_module": 1, "set_param": 2, "set_meta": 2, "set_route": 1, "set_m
 CATS = ["INIT", "BASS", "LEAD", "PAD", "KEYS", "FX", "OTHER"]
 
 
+def differs(init, k, c):
+    """(13 Dec 2026) whether a preset must store call c: it differs from INIT's. A module parameter (slots 0-5) that INIT never
+    sets is 0 after the load's rk_init (base_ cleared), so a 0 there is left out too: rack_host's check 1 compares the packed
+    load with the full calls sample by sample. (The OSC's parameters, AMP 24-30, start from osc_defaults, not 0: kept.)"""
+    if k in init:
+        return init[k] != c
+    return not (c[0] == "set_param" and 0 <= int(c[1]) < 6 and float(c[3]) == 0.0)
+
+
 def final_state(calls):
     st = {}
     for c in calls:
@@ -139,7 +148,7 @@ def macro_test_header(init):
     p = p[0]
     st = {k: c for k, c in final_state(p["calls"]).items() if c[0] != "set_meta"}
     mods = {c[1]: c[2] for c in p["calls"] if c[0] == "set_module"}
-    ops = [["set_module", s, mods.get(s, 0)] for s in range(6)] + [c for k, c in st.items() if c[0] != "set_module" and init.get(k) != c]
+    ops = [["set_module", s, mods.get(s, 0)] for s in range(6)] + [c for k, c in st.items() if c[0] != "set_module" and differs(init, k, c)]
     n = len(FLOATS)
     blob = b"".join(pack(c) for c in ops)
     if len(FLOATS) != n:
@@ -204,8 +213,9 @@ def main():
     meta[WAVE_ID] = wave_meta()
     for lp in (3, 7, 11):
         meta[108][lp] = (0, 3, 3)
-    meta[20][3] = (0, 7, 7)
-    meta[21][6] = (0, 7, 7)
+    for m, i in ((20, 3), (21, 6)):             # (PEAKS, TIDES: only when a preset uses the module; the bank of 50 uses no PEAKS)
+        if m in meta:
+            meta[m][i] = (0, 7, 7)
     byname = {p["name"]: p for p in data}
     init = final_state(byname["INIT"]["calls"])
     keep = [p for p in data if not any(c[0] == "set_module" and c[2] in LITE_OUT for c in p["calls"])]
@@ -221,7 +231,7 @@ def main():
         else:
             mods = {c[1]: c[2] for c in p["calls"] if c[0] == "set_module"}
             ops = [["set_module", s, mods.get(s, 0)] for s in range(6)]
-            ops += [c for k, c in st.items() if c[0] != "set_module" and init.get(k) != c]
+            ops += [c for k, c in st.items() if c[0] != "set_module" and differs(init, k, c)]
             missing = [k for k in init if k not in st and k[0] not in ("set_module", "set_meta")]
             if missing:
                 raise SystemExit(f"make_presets: {p['name']} leaves {missing[:3]} as INIT has them")
@@ -264,7 +274,8 @@ def main():
         if src and src != "new" and (src not in new_of or p["name"] == src):
             new_of[src] = i
     o2n = [0 if n == "INIT" else new_of.get(n, 0) for n in old]
-    out += [f"#define OLD_NPRESETS {len(old)}",
+    out += ["#define B45_NPRESETS 46   /* (13 Dec 2026) the size of the bank before this one (INIT and 45): saved settings and slots from it are moved on (app.c, save.c) */",
+            f"#define OLD_NPRESETS {len(old)}",
             "/* OLD_TO_NEW: the number a preset of the old bank (update 23 and before) has in this one; 0 (INIT) where its sound is no longer in the bank */",
             f"static const uint8_t OLD_TO_NEW[{len(old)}] = {{"]
     for i in range(0, len(o2n), 20):

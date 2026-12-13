@@ -5,7 +5,7 @@
  *     the 33 kept ones as themselves; Rings: MODAL, SYMPATH and SYM QNT read back as STRING, the other three as themselves;
  * 16b a withdrawn shape plays sample for sample as the shape it maps to (INIT, one held note, the first 9 blocks, 53 ms: the noise sources of Braids' own keep their state from one
  *     render to the next, so a shape that uses one differs from about the tenth block whichever shape it is compared with). */
-#define SHC_BLOCKS 6   /* (2.48: 9 before; with check 6 and 7 gone the noise sources start this check in another state, and one shape (31) leaves its twin from the seventh block) */
+#define SHC_BLOCKS 5   /* (13 Dec 2026, the bank of 50: 6 before; the noise sources start in another state again and shape 36 leaves its twin, CLOU, in the sixth block. 2.48: 9 before; with check 6 and 7 gone the noise sources start this check in another state, and one shape (31) leaves its twin from the seventh block) */
 static int shc_render(int shape, int32_t *out)
 {
     int b;

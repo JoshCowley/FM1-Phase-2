@@ -206,7 +206,8 @@ def main():
     out = []
     out_presets = fm1_presets(json.loads((WEB / "presets.json").read_text()))
     from presets_bank45 import bank45           # update 24: the factory bank is INIT and 45 (presets_bank45.py), taken from the older lists
-    for pr in bank45(out_presets):
+    bank = bank45(out_presets)
+    for pr in bank:
         c = calls_for(pr, D, tail)
         c["fm1"] = {k: pr[k] for k in ("fm1_voices", "osc", "bank", "cat") if k in pr}
         if "bank45" in pr:
@@ -225,7 +226,7 @@ def main():
     OUT.write_text(json.dumps(out))
     print(f"{OUT.name}: {len(out)} presets")
     from presets_fm1 import macro_test         # not a factory preset: make_presets.py packs it for rack_host's check 8 only
-    MT.write_text(json.dumps([calls_for(macro_test(out_presets), D, tail)]))
+    MT.write_text(json.dumps([calls_for(macro_test(bank + out_presets), D, tail)]))   # (13 Dec 2026: the factory bank first, so the test is built on one of its presets)
     print(f"{MT.name}: 1 test preset")
 
 

@@ -175,7 +175,7 @@ static void snapshot(upatch_t *u, const char *name, int cat)
     u->cat = (uint8_t)cat;
     u->base = (uint8_t)(rc_patch.index < 0 ? 0 : rc_patch.index);
     u->mode = (uint8_t)rc_patch.mode;
-    u->pad = 15;                              /* (bit 2: saved with the filter record flt[]; older slots have the filter in the shaper slot's p[1]. Bit 0: saved with the knob layer, whose targets are its base preset's; older slots have 0. Bit 1: its base is a number
+    u->pad = 31;                              /* (bit 4 (13 Dec 2026): its base is a number of the bank of 50. Bit 2: saved with the filter record flt[]; older slots have the filter in the shaper slot's p[1]. Bit 0: saved with the knob layer, whose targets are its base preset's; older slots have 0. Bit 1: its base is a number
                                                  of the 45-preset bank; older slots hold the old 125-preset bank's, see apply) */
     for (s = 0; s < 6; s++) {
         const ui_mod_t *m = ui_mod(rc_patch.mod[s]);
@@ -212,8 +212,10 @@ static void apply(const upatch_t *u)
     int base = u->base;
     if (!(u->pad & 2))                        /* saved before the 45-preset bank: its base is the old bank's number, mapped to the new one's (0, INIT, where that sound */
         base = base < OLD_NPRESETS ? OLD_TO_NEW[base] : 0;   /* is gone: the slot still plays as saved, every setting is in it) */
+    else if (!(u->pad & 16))                  /* (13 Dec 2026) saved with the 45-preset bank: that bank is gone, so its base is INIT, and it plays as saved in the same way */
+        base = 0;
     rc_load(base < NPRESETS ? base : 0);
-    if (!(u->pad & 1) || !(u->pad & 2))
+    if (!(u->pad & 1) || !(u->pad & 2) || !(u->pad & 16))
         rk_clear_macro_targets();             /* a slot saved before the knob layer, or before this bank, plays as it was saved, whatever its base gains later */
     if (u->pad & 4) {                         /* the filter record */
         for (i = 0; i < UI_FLT.nparams && i < 16; i++)

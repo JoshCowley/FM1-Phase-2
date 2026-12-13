@@ -180,22 +180,15 @@ def all_checks(L):
 
 
 def bank45(pool):
-    """INIT first, then the 45 (the pool is the full older list, from presets_fm1.fm1_presets)"""
+    """INIT first, then the factory bank of 50 (bank50.py, 13 Dec 2026; it replaced the bank of 45, bank45_r1-3.py in the history)"""
     import os
     out = [next(p for p in pool if p["name"] == "INIT")]
     if os.environ.get("B8LAB"):         # a scratch bank for sound experiments: the file defines L (a list of presets, built with spec/B)
         g = {"pool": pool}
         exec(open(os.environ["B8LAB"]).read(), g)
         return out + g["L"]
-    from bank45_r1 import round1
-    rounds = int(os.environ.get("B8ROUNDS", "3"))      # the build is in three rounds of 15: B8ROUNDS=1 builds positions 1 to 15 only (and so on)
-    out += round1(pool)
-    if rounds >= 2:
-        from bank45_r2 import round2
-        out += round2(pool)
-    if rounds >= 3:
-        from bank45_r3 import round3
-        out += round3(pool)
+    from bank50 import bank
+    out += bank(pool)
     lv = HERE / "presets_bank45_levels.json"
     if lv.exists():                     # the loudness fit (fit_levels.py): AMP LEVEL per preset, measured
         L = json.loads(lv.read_text())

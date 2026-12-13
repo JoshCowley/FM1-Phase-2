@@ -188,6 +188,17 @@ decay envelope as Braids' AD, macros and routes on HARMO or MORPH onto COLOR), a
 again. A user preset saved with Plaits loads on Braids. The weakest matches: PD ORGAN AIR, CH DRAWBAR (ADDITIVE has
 no close Braids model), FX SPEAK, CH BRIGHT EP, LD SQUARE. The benchmark firmware (`fm1/bench`) keeps Plaits.
 
+## The factory bank of 50 (13 Dec 2026; host-tested, NOT heard, NOT run on an FM-1)
+
+The bank is INIT and 50 presets (`NPRESETS` 51), all new sounds and names, built around WAVE, Braids and Rings, with the filter always in the chain: keys 1-8, plucks 9-16, bells and mallets 17-23,
+basses 24-31, pads 32-40, leads 41-45 and textures 46-50. `bank50.py` holds the presets and `bank50_lib.py` the knob templates they share
+(K1 the preset's own tone, K2 a movement: tremolo, vibrato, drift, rotor or wah; K3 the space; K4 grit, clean at 0); `presets_bank45.py` now
+takes its bank from `bank50.py`. The knob depths follow the 2.49 tuning of the bank before it. `fit_levels.py` fitted the levels; `bank45_report.py` measures them.
+
+**Older saves.** `B45_NPRESETS` (46) is the bank before this one. The settings record's `rsv` bit 2 marks a record of this bank: an older record's user
+slot moves up by 5, a factory number keeps its number. `upatch_t.pad` bit 4 marks a slot saved on this bank; a slot saved on the bank of 45 loads from INIT,
+its knob targets cleared, and plays as it was saved (every setting is in the slot). Checks changed with it: rack_host 10 and 11 and drum_timing_check 14 name presets of the new bank; shape_check 16b compares 5 blocks (CLOU's noise drifts in the sixth); drum_check 12e renders NONE before and after REVERB and VOICES and holds each to the nearer, because with notes held the voices' drift and order carry over from one render to the next (the new bank moved it past 3 % with no change to the code it checks). Check 10's open-filter test fails on main too and is left as it was.
+
 ## The factory bank of 45 (update 24; host-tested, NOT heard, NOT run on an FM-1)
 
 The bank is INIT and 45 presets (`NPRESETS` 46; it was 125), with 15 user slots after them: 9 pads and drones (1-9), 9 keys, bells and plucks (10-18),

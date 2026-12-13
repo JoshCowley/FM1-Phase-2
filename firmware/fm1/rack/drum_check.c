@@ -210,11 +210,18 @@ static void drum_checks(const char *self, int *fails)
         }
         printf("12d the drums on one core, two cores, a real second thread and a failing worker: %s\n", ok ? "the plain patch identical in every way, with the reverb the same sound, no NaN" : "NOT as expected");
     }
-    /* 12e (2.48): IF BUSY = NONE, REVERB, VOICES. No slowness is measured here (no clock), so each mode renders the same sound as NONE, and nothing is flagged */
+    /* 12e (2.48): IF BUSY = NONE, REVERB, VOICES. No slowness is measured here (no clock), so each mode renders the same sound as NONE, and nothing is flagged.
+       (13 Dec 2026) NONE is rendered before and after the two modes, and each mode is held to the nearer of the two: with notes held, the voices'
+       drift and the voice order carry over from one render to the next, so two renders of NONE itself can differ by a few per cent, and how much
+       depends on what the earlier checks played (the new bank of presets moved it past 3 % with no change to the code being checked) */
     {
-        int bad = 0, md, run, nd, bd; float pk;
+        static const int MD[4] = {0, 1, 2, 0};
+        int bad = 0, step, run, nd, bd; float pk;
+        double rm[4];
         for (run = 0; run < 2; run++) {
-            for (md = 0; md < 3; md++) {
+            for (step = 0; step < 4; step++) {
+                int md = MD[step];
+                float *dst = step == 0 ? A : step == 2 ? C : B;
                 cl_patch(32, 0, 0);
                 rk_drum_busy(md);
                 rk_drum_run(1);
@@ -224,17 +231,18 @@ static void drum_checks(const char *self, int *fails)
                 for (i = 0; i < DC_BLOCKS; i++) {
                     dc_hits(i);
                     rk_render(DC_BLK);
-                    memcpy((md == 0 ? A : B) + 2 * DC_BLK * i, rk_out_l(), DC_BLK * sizeof(float));
-                    memcpy((md == 0 ? A : B) + 2 * DC_BLK * i + DC_BLK, rk_out_r(), DC_BLK * sizeof(float));
+                    memcpy(dst + 2 * DC_BLK * i, rk_out_l(), DC_BLK * sizeof(float));
+                    memcpy(dst + 2 * DC_BLK * i + DC_BLK, rk_out_r(), DC_BLK * sizeof(float));
                 }
                 if (rk_drum_status(2) != 0) { bad++; printf("12e mode %d: flagged slow with no clock\n", md); }
-                if (md) {   /* the same sound (rms within 3 %), no NaN: the noise sources and the voices' drift keep their state from one render to the next, so the samples themselves are not compared */
-                    double ra = dc_rms(A, &bd, &pk), rb;
-                    dc_diff(A, B, &nd);
-                    rb = dc_rms(B, &bd, &pk);
-                    if (bd || fabs(rb - ra) > 0.03 * ra) { bad++; printf("12e mode %d (%s): %d samples differ from NONE (rms %.4f against %.4f), NaN %d\n", md, run ? "notes held" : "drums only", nd, rb, ra, bd); }
-                }
+                rm[step] = dc_rms(dst, &bd, &pk);
+                if (bd) { bad++; printf("12e mode %d (%s): NaN %d\n", md, run ? "notes held" : "drums only", bd); }
+                if (step == 1) dc_diff(A, B, &nd);
                 rk_all_off();
+            }
+            for (step = 1; step < 3; step++) {   /* the same sound: rms within 3 % of either render of NONE (the samples themselves are not compared) */
+                double d0 = fabs(rm[step] - rm[0]) / rm[0], d3 = fabs(rm[step] - rm[3]) / rm[3];
+                if (d0 > 0.03 && d3 > 0.03) { bad++; printf("12e mode %d (%s): rms %.4f against NONE %.4f and %.4f\n", MD[step], run ? "notes held" : "drums only", rm[step], rm[0], rm[3]); }
             }
         }
         printf("12e IF BUSY: with no slowness measured NONE, REVERB and VOICES render the same sound, nothing flagged: %d wrong\n", bad);

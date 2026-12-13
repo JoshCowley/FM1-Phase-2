@@ -545,7 +545,7 @@ int main(int argc, char **argv)
      * still moves it, with the SWEEP at any place. A plain patch (INIT, its filter set) and three factory presets with their own
      * modulation taken out, so the centroid stands still in time */
     {
-        static const char *const FN[] = {"INIT", "SAW LEAD", "MOOG BASS", "HORN SECT"};
+        static const char *const FN[] = {"INIT", "VINTAGE MONO", "FAT MONO", "BRASS SWELL"};   /* (13 Dec 2026: the bank of 50) */
         float buf[1152], opn[2][1152], c0, c1, e0, e1;
         int bad10 = 0, fi, j, v;
         const float SW[3] = {-0.4f, 0.0f, 0.4f};
@@ -595,7 +595,7 @@ int main(int argc, char **argv)
      * the velocity scales a move. A block is 1 ms (48 frames at 48 kHz); a 16th at 120 bpm is 6000 frames */
     {
         int bad11 = 0, pi, mvi, nchk = 0;
-        const char *PN11[3] = {"WARM PAD", "TIDE PAD", 0};
+        const char *PN11[3] = {"SUNRISE", "HORIZON", 0};   /* (13 Dec 2026: the bank of 50, two Tides pads) */
         int pk11[3] = {-1, -1, -1}, j, t;
         float base[JAM_NT], cur[JAM_NT];
 #define J11_TARGETS(out) do { for (t = 0; t < JAM_NT; t++) { int s_ = JAM_TAB[2 * t], p_ = JAM_TAB[2 * t + 1], sl_ = s_ == 255 ? -1 : s_ >= 30 ? (rc_patch.mod[4] == s_ ? 4 : rc_patch.mod[5] == s_ ? 5 : -1) : s_; \
