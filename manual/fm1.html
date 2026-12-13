@@ -1322,412 +1322,527 @@ python3 ~/fm1-base/tools/fm1_install.py fm1ph2.fwsc</code></pre>
 <li><strong>What costs most</strong>: Plaits voices cost more than Braids voices, and the reverb and Rings are the heaviest modules. The reverb and the delay also use the most memory, so presets with both may get fewer voices. Switching an effect off (section 10) frees its time.</li>
 </ul>
 <h2 id="14-factory-presets">14. Factory presets</h2>
-<p>There are 45 (plus INIT, number 0): 9 pads and drones, 9 keys, bells and plucks, 6 thumb pianos, 6 leads, 7 basses and 8 textures. PRESET steps through INIT, the 45 in the order below, and on to your own 15 slots; ALGORITHM jumps between categories.</p>
-<p>Every preset:</p>
-<ul>
-<li>has four knobs, K1 to K4, that are macros: each moves 4 to 8 parameters at once, gently at the bottom and towards glitch or a wash at the top, in its own direction (the names under the picture on HOME are the preset's own: the table below gives them as K1 · K2 · K3 · K4);</li>
-<li>also moves on its own (LFOs, Tides, Func, Peaks, Grids or Rings, set per preset); the "movement" column says how much at rest: subtle (steady, a slow drift), medium (movement you notice) or bold (it plainly changes);</li>
-<li>is in tune (A4 = 440) within a few cents from C2 to C5, and level-matched to the others, so you can switch without touching MASTER;</li>
-<li>responds to velocity in level and tone.</li>
-</ul>
-<p>Nothing in this bank has been heard on an FM-1: every figure behind it is a desktop render of the engine.</p>
-<p><strong>Older saves.</strong> A user preset saved on the older 125-preset bank keeps working: its base is mapped to the nearest preset still in the bank, or to INIT where there is none, and it plays as it was saved. The preset you last played is carried over the same way. The 16 granular presets and 73 older ones were removed from the list.</p>
-<h3 id="pads-and-drones-9">Pads and drones (9)</h3>
+<p>There are 50, plus INIT (number 0), in seven groups: keys 1–8, plucks
+9–16, bells and mallets 17–23, basses 24–31, pads 32–40, leads 41–45 and
+textures 46–50. PRESET steps through them in that order and on to your
+own slots; ALGORITHM jumps between categories (keys, plucks and bells
+are KEYS; textures are FX).</p>
+<p>The bank of 50 (December 2026) replaces the 45 before it, and every
+sound and name in it is new. It is built around the wavetable (WAVE),
+Braids and Rings, always through the filter, and it follows the 2.49
+tuning of the bank before it: darker at rest, with gentle movement of
+its own, and each knob opening from clean at the bottom towards its
+strongest at the top.</p>
+<p>Every preset sets up its own four knobs (the knob layer): each knob
+moves several things at once, each over its own part of the knob's
+travel and with its own curve, and HOME shows the four knobs' names (the
+table gives them as K1 · K2 · K3 · K4). The presets are matched in
+loudness; LOG DRUM and TEMPLE GONG sound a little quieter because their
+peaks reach the limiter first.</p>
+<p>Nothing in this bank has been heard on an FM-1 yet: every figure
+behind it is a desktop render of the engine.</p>
+<p><strong>Older saves.</strong> A user preset saved with the bank of 45
+still loads and plays as it was saved, every setting being in it, but
+its starting point is now INIT, so its four knobs no longer move what
+that bank's preset had them move. One saved on a bank before that loads
+the same way. The preset you last played keeps its number, now a sound
+of the new bank; a user slot stays your slot.</p>
+<h3 id="keys-18">Keys (1–8)</h3>
 <table>
 <thead>
 <tr class="header">
 <th>#</th>
 <th>Preset</th>
+<th>Knobs</th>
+<th>Voices</th>
 <th>What it is</th>
-<th>K1 · K2 · K3 · K4</th>
-<th>Movement</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td>1</td>
-<td>WARM PAD</td>
-<td>Six-voice analogue pad: four detuned saws, a low-pass filter, a slow Tides loop, chorus and hall.</td>
-<td>MORPH · MOTION · WASH · GRIT</td>
-<td>subtle</td>
+<td>MELLOW TINE</td>
+<td>BARK · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>A warm tine electric piano: Braids FM with a short bark on its own
+envelope, a dark low-pass, tremolo and pan on K2, chorus and plate.</td>
 </tr>
 <tr class="even">
 <td>2</td>
-<td>SILK STRINGS</td>
-<td>Slow ensemble strings: a Peaks LFO breathes the filter, chorus widens the section, a hall holds it.</td>
-<td>BOW · BREATH · HALL · ROSIN</td>
-<td>subtle</td>
+<td>PUNCH REED</td>
+<td>BARK · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>A reed piano from a saw-square morph through a driven low-pass whose
+envelope gives each key a bark, harder with velocity.</td>
 </tr>
 <tr class="odd">
 <td>3</td>
-<td>SLOW STRINGS</td>
-<td>Slow-attack strings with a Peaks envelope and a Tides loop that move the filter and the timbre.</td>
-<td>SWELL · TIDE · CATHEDRAL · DUST</td>
-<td>medium</td>
+<td>UPRIGHT</td>
+<td>HAMMER · BOARD · SPACE · GRIT</td>
+<td>4</td>
+<td>An upright piano: three detuned saws excite Rings' strings, a
+soundboard on K2, a hall.</td>
 </tr>
 <tr class="even">
 <td>4</td>
-<td>VOX PAD</td>
-<td>A choir-like pad from Braids' vowel model, a slow Tides loop and a wide chorus.</td>
-<td>VOWEL · BREATH · CHAPEL · AIR</td>
-<td>subtle</td>
+<td>PULSE CLAV</td>
+<td>FUNK · WAH · SPACE · GRIT</td>
+<td>6</td>
+<td>A clavinet from a narrow pulse through an enveloped band-pass, a
+light chorus and a slap delay; velocity opens the quack.</td>
 </tr>
 <tr class="odd">
 <td>5</td>
-<td>VOWEL PAD</td>
-<td>A formant pad where a FUNC envelope pair sweeps the vowel and the filter on every note.</td>
-<td>OPEN · RISE · ROOM · CRUSH</td>
-<td>medium</td>
+<td>SPINET</td>
+<td>QUILL · BUFF · SPACE · GRIT</td>
+<td>4</td>
+<td>A harpsichord: saws an octave apart pluck Rings' strings right at
+the bridge, so every note has a quill's snap, and a hall.</td>
 </tr>
 <tr class="even">
 <td>6</td>
-<td>TIDE PAD</td>
-<td>A saw pad through light Clouds with a Tides AR that moves the colour, the cutoff and the grain blend.</td>
-<td>COLOUR · MOTION · CLOUD · SCATTER</td>
-<td>bold</td>
+<td>GOSPEL</td>
+<td>CLICK · ROTOR · SPACE · GRIT</td>
+<td>6</td>
+<td>A gospel organ: Braids' additive harmonics with a percussive second
+harmonic on each key from its envelope, the chorus as a rotor.</td>
 </tr>
 <tr class="odd">
 <td>7</td>
-<td>HORN SECT</td>
-<td>A brass section: four saws with a quick filter swell and a Tides envelope, vibrato that the knob brings in.</td>
-<td>BITE · VIBRATO · HALL · BLARE</td>
-<td>medium</td>
+<td>PIPEWORK</td>
+<td>STOPS · AIR · SPACE · GRIT</td>
+<td>6</td>
+<td>A pipe organ: three triangles at the octave and below, a speaking
+attack, a long cathedral hall.</td>
 </tr>
 <tr class="even">
 <td>8</td>
-<td>SHIMMER PAD</td>
-<td>A harmonic pad into a shimmer reverb (an octave of the tail rising) with a slow Tides loop and chorus.</td>
-<td>TIMBRE · MOTION · SHIMMER · GRIT</td>
-<td>subtle</td>
+<td>TRANSISTOR</td>
+<td>TAB · ROTOR · SPACE · GRIT</td>
+<td>6</td>
+<td>A sixties combo organ: three squares an octave apart, the chorus in
+vibrato mode as the organ's own, a plate.</td>
 </tr>
+</tbody>
+</table>
+<h3 id="plucks-916">Plucks (9–16)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Preset</th>
+<th>Knobs</th>
+<th>Voices</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
 <tr class="odd">
 <td>9</td>
-<td>DEEP DRONE</td>
-<td>A low sub drone, slowly opening and closing with a long chorus and a huge hall; a held note is a room tone.</td>
-<td>DEPTH · TIDE · VOID · ROT</td>
-<td>bold</td>
+<td>SPANISH</td>
+<td>FINGER · BODY · SPACE · GRIT</td>
+<td>4</td>
+<td>A nylon-string guitar: a soft triangle plucks Rings' string, dark
+and warm, a small hall.</td>
 </tr>
-</tbody>
-</table>
-<h3 id="keys-bells-and-plucks-9">Keys, bells and plucks (9)</h3>
-<table>
-<thead>
-<tr class="header">
-<th>#</th>
-<th>Preset</th>
-<th>What it is</th>
-<th>K1 · K2 · K3 · K4</th>
-<th>Movement</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
+<tr class="even">
 <td>10</td>
-<td>TINE EP</td>
-<td>A tine electric piano: Braids wavetable bark that dies away, Tides as a tremolo and wah, chorus and plate.</td>
-<td>BARK · TREMOLO · CHORUS · GROWL</td>
-<td>medium</td>
+<td>STEEL STRING</td>
+<td>PICK · SHIMMER · SPACE · GRIT</td>
+<td>4</td>
+<td>A steel-string acoustic guitar: a saw-square pluck into Rings'
+strings near the bridge, a wide spread, a chorus and a plate.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>11</td>
-<td>E PIANO</td>
-<td>A Rhodes-like FM piano with a looping Tides as tremolo, chorus and plate.</td>
-<td>TONE · TREMOLO · SPACE · DIRT</td>
-<td>subtle</td>
+<td>CELTIC HARP</td>
+<td>TOUCH · RING · SPACE · GRIT</td>
+<td>4</td>
+<td>A Celtic harp: a short, near-sine wave from the wavetable plucks
+Rings' strings with little damping, a delay and a big hall.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>12</td>
-<td>SOFT PIANO</td>
-<td>A felt piano: Braids FM as the hammer and string, a dark filter, a long gentle decay, chorus and a hall; no tremolo until K2 brings it in.</td>
-<td>TOUCH · TREMOLO · ROOM · HAMMER</td>
-<td>subtle</td>
+<td>RAGA STRING</td>
+<td>JAWARI · VIBRATO · SPACE · GRIT</td>
+<td>4</td>
+<td>A sitar-like string: Rings' strings tuned inharmonic (high
+structure) and plucked by a synced square, a slow flanger, a hall.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>13</td>
-<td>TONEWHEEL</td>
-<td>A drawbar organ with a Peaks LFO that works the key click and cutoff, chorus as the rotary.</td>
-<td>DRAWBARS · LESLIE · HALL · DIRT</td>
-<td>medium</td>
+<td>CANDY PLUCK</td>
+<td>SNAP · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>A synth pluck: a soft saw through a four-pole low-pass with a short,
+snappy envelope, a ping-pong delay for arpeggios.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>14</td>
-<td>ROTARY ORGAN</td>
-<td>A rotary-speaker organ: an LFO swings the level, pan and cutoff and the chorus rate follows the knob.</td>
-<td>REGISTER · ROTOR · CABINET · DRIVE</td>
-<td>medium</td>
+<td>POWER STAB</td>
+<td>PUNCH · TREMOLO · SPACE · GRIT</td>
+<td>4</td>
+<td>One key, a power chord: three saws at the root, fifth and octave, a
+filter envelope that punches each stab, a delay.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>15</td>
-<td>ARP PLUCK</td>
-<td>A short saw pluck for arpeggios, with a Peaks LFO and a ping-pong delay.</td>
-<td>PLUCK · MOTION · ECHO · EDGE</td>
-<td>subtle</td>
-</tr>
-<tr class="odd">
-<td>16</td>
-<td>FM BELL</td>
-<td>A two-operator FM bell: a sharp inharmonic strike that mellows as it rings, Tides breathing the tone, chorus and hall.</td>
-<td>STRIKE · SHIMMER · HALO · RUST</td>
-<td>subtle</td>
+<td>PRISM PLUCK</td>
+<td>SCAN · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>A wavetable pluck: each note's own envelope sweeps the scan from
+soft to bright waves, a ping-pong delay.</td>
 </tr>
 <tr class="even">
-<td>17</td>
-<td>GLASS BELLS</td>
-<td>Glass bells: a bright FM strike with a long, glassy ring, a ping-pong delay into a large hall.</td>
-<td>TINE · SHIVER · ROOM · BREAK</td>
-<td>subtle</td>
-</tr>
-<tr class="odd">
-<td>18</td>
-<td>SYMPATH HARP</td>
-<td>A harp: a bright triple-saw exciter into Rings' strings, triggered by Grids for the accents, delay and hall.</td>
-<td>PLUCK · GRIDS · HALL · DRIFT</td>
-<td>medium</td>
+<td>16</td>
+<td>PING PLUCK</td>
+<td>PING · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>An FM pluck for sequences: a short Braids FM strike on its own
+envelope, a long ping-pong delay that K3 feeds.</td>
 </tr>
 </tbody>
 </table>
-<h3 id="thumb-pianos-6">Thumb pianos (6)</h3>
+<h3 id="bells-and-mallets-1723">Bells and mallets (17–23)</h3>
 <table>
 <thead>
 <tr class="header">
 <th>#</th>
 <th>Preset</th>
+<th>Knobs</th>
+<th>Voices</th>
 <th>What it is</th>
-<th>K1 · K2 · K3 · K4</th>
-<th>Movement</th>
 </tr>
 </thead>
 <tbody>
+<tr class="odd">
+<td>17</td>
+<td>VIBRAPHONE</td>
+<td>MALLET · MOTOR · SPACE · GRIT</td>
+<td>6</td>
+<td>A vibraphone: a near-sine wave with a short bright strike from the
+wave's own envelope, the motor's tremolo on K2, a hall.</td>
+</tr>
+<tr class="even">
+<td>18</td>
+<td>LOG DRUM</td>
+<td>STICK · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>A slit drum and marimba cousin: a short, low-ratio Braids FM knock
+on its own envelope, a dotted delay, a plate.</td>
+</tr>
 <tr class="odd">
 <td>19</td>
-<td>KALIMBA</td>
-<td>A kalimba: an FM tine with a quick bright tink that dies into a round fundamental, a touch of chorus and a plate.</td>
-<td>TINE · SHIVER · ROOM · BREAK</td>
-<td>subtle</td>
+<td>CHURCH BELL</td>
+<td>BRONZE · SWING · SPACE · GRIT</td>
+<td>4</td>
+<td>A church bell: Rings' FM voice tuned to an inharmonic ratio, struck
+by a soft triangle, a long decay and a stone hall.</td>
 </tr>
 <tr class="even">
 <td>20</td>
-<td>MBIRA</td>
-<td>An mbira: a buzzing, slightly inharmonic tine with a longer ring, a little resonance and a wide chorus.</td>
-<td>TINE · SHIVER · ROOM · BREAK</td>
-<td>subtle</td>
+<td>STARLIGHT</td>
+<td>SPARKLE · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>A music-box chime an octave up: high-ratio Braids FM with a short
+bright strike, a dotted delay and a shimmer reverb.</td>
 </tr>
 <tr class="odd">
 <td>21</td>
-<td>SANSULA</td>
-<td>A sansula: a soft, round tine with a long warm ring, a deep chorus and a hall.</td>
-<td>TINE · SHIVER · ROOM · BREAK</td>
-<td>subtle</td>
+<td>TEMPLE GONG</td>
+<td>METAL · SHIVER · SPACE · GRIT</td>
+<td>3</td>
+<td>A temple gong: a short ring-modulated burst strikes Rings' strings
+and their own reverb, tuned far from harmonic, a Tides loop moving the
+strike point, a dotted delay.</td>
 </tr>
 <tr class="even">
 <td>22</td>
-<td>BOX KALIMBA</td>
-<td>A box kalimba: a woody, resonant body behind a short bright tine, a touch of chorus and a small room.</td>
-<td>TINE · SHIVER · ROOM · BREAK</td>
-<td>subtle</td>
+<td>CALYPSO</td>
+<td>STICK · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>A steel pan: Braids FM at a pan's bright ratio, a quick strike on
+its own envelope, a plate.</td>
 </tr>
 <tr class="odd">
 <td>23</td>
-<td>BELL KALIMBA</td>
-<td>A kalimba with a bell tine: a higher, glassier overtone that rings on, a ping-pong delay and a hall.</td>
-<td>TINE · SHIVER · ROOM · BREAK</td>
-<td>subtle</td>
+<td>CELESTA</td>
+<td>SPARKLE · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>A celesta from the additive bank: single harmonics, each strike
+stepping briefly up the series, a delay and a hall.</td>
 </tr>
-<tr class="even">
+</tbody>
+</table>
+<h3 id="basses-2431">Basses (24–31)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Preset</th>
+<th>Knobs</th>
+<th>Voices</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
 <td>24</td>
-<td>HAZE KALIMBA</td>
-<td>A kalimba lost in a haze: soft tines into a long dotted delay and a very large hall, so each note blooms and fades.</td>
-<td>TINE · SHIVER · ROOM · BREAK</td>
-<td>subtle</td>
+<td>ROUND SUB</td>
+<td>WEIGHT · WAH · SPACE · GRIT</td>
+<td>1</td>
+<td>A sub bass: three sines with the second an octave down, mono with a
+short glide, a touch of drive.</td>
 </tr>
-</tbody>
-</table>
-<h3 id="leads-6">Leads (6)</h3>
-<table>
-<thead>
-<tr class="header">
-<th>#</th>
-<th>Preset</th>
-<th>What it is</th>
-<th>K1 · K2 · K3 · K4</th>
-<th>Movement</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
+<tr class="even">
 <td>25</td>
-<td>SAW LEAD</td>
-<td>A mono saw lead: a filter that opens with the playing, Tides on the colour and a slow vibrato that fades in.</td>
-<td>BITE · VIBRATO · SPACE · GRIT</td>
-<td>medium</td>
+<td>FAT MONO</td>
+<td>FILTER · WAH · SPACE · GRIT</td>
+<td>1</td>
+<td>A fat mono bass: Braids' CS-80 saw and the OSC's square an octave
+down, through a four-pole low-pass with a short envelope.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>26</td>
-<td>HOLLOW LEAD</td>
-<td>A hollow, square-ish mono lead with a soft filter swell and a slow Tides drift on the cutoff.</td>
-<td>WOOD · DRIFT · SPACE · GRIT</td>
-<td>subtle</td>
+<td>FM PUNCH</td>
+<td>PUNCH · WAH · SPACE · GRIT</td>
+<td>1</td>
+<td>An FM bass with a punch: Braids FM at a 1:1 ratio, its index thrown
+up by the envelope at each note, a low-pass.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>27</td>
-<td>FORMANT LEAD</td>
-<td>A vowel lead: the formants glide between sung vowels under Tides, with a delay and a hall.</td>
-<td>VOWEL · GLIDE · SPACE · GRIT</td>
-<td>medium</td>
+<td>PICK BASS</td>
+<td>PICK · WAH · SPACE · GRIT</td>
+<td>1</td>
+<td>A picked bass guitar: a saw-square through a low-pass with a quick
+pluck, the OSC's sine an octave down for weight.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>28</td>
-<td>HARD SYNC</td>
-<td>A hard-sync lead whose sweep rings out as each note opens: the classic tearing sync tone, with Tides on the timbre.</td>
-<td>SWEEP · TEAR · SPACE · GRIT</td>
-<td>medium</td>
+<td>SLIDE LINE</td>
+<td>ACID · WAH · SPACE · GRIT</td>
+<td>1</td>
+<td>An acid line: a saw through a resonant four-pole low-pass swept by
+each note, velocity as accent, long slides.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>29</td>
-<td>FLUTE</td>
-<td>A mono flute: a few soft harmonics with a slow attack, a vibrato that fades in and the knob brings up, and a hall.</td>
-<td>BREATH · VIBRATO · AIR · GRIT</td>
-<td>subtle</td>
+<td>OCTAVE PULSE</td>
+<td>PULSE · WAH · SPACE · GRIT</td>
+<td>1</td>
+<td>A square bass with its own sub-octave (Braids SUB-), a low-pass with
+a short envelope, mono.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>30</td>
-<td>STRING LEAD</td>
-<td>A bowed-string lead: a detuned saw with a slow filter bloom on every note, a vibrato the knob brings in, a hall and a ping-pong delay.</td>
-<td>BOW · VIBRATO · HALL · GRIT</td>
-<td>subtle</td>
+<td>DUB WOBBLE</td>
+<td>FILTER · WOBBLE · SPACE · GRIT</td>
+<td>1</td>
+<td>A dub wobble: three slightly detuned saws through a resonant
+low-pass that a tempo-synced LFO sweeps; K2 deepens it.</td>
 </tr>
-</tbody>
-</table>
-<h3 id="basses-7">Basses (7)</h3>
-<table>
-<thead>
-<tr class="header">
-<th>#</th>
-<th>Preset</th>
-<th>What it is</th>
-<th>K1 · K2 · K3 · K4</th>
-<th>Movement</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
+<tr class="even">
 <td>31</td>
-<td>SUB BASS</td>
-<td>A deep mono sub: a folded sine that stays round at the bottom, a slow Tides motion on the cutoff and a touch of chorus.</td>
-<td>TONE · MOTION · SPACE · GRIT</td>
-<td>subtle</td>
-</tr>
-<tr class="even">
-<td>32</td>
-<td>MOOG BASS</td>
-<td>A warm Moog-style bass: a fat filtered saw with a gentle resonance, drive and a glide the fourth knob brings in.</td>
-<td>CUTOFF · SQUELCH · DRIVE · SLIDE</td>
-<td>subtle</td>
-</tr>
-<tr class="odd">
-<td>33</td>
-<td>SNAP BASS</td>
-<td>A plucky mono bass: a fast filter snap on every note, a Tides motion on the colour and a little chorus.</td>
-<td>TONE · MOTION · SPACE · GRIT</td>
-<td>medium</td>
-</tr>
-<tr class="even">
-<td>34</td>
-<td>ACID BASS</td>
-<td>A 303-style mono line: a resonant saw filter with accent and a ping-pong delay, Tides moving the cutoff.</td>
-<td>TONE · MOTION · SPACE · GRIT</td>
-<td>medium</td>
-</tr>
-<tr class="odd">
-<td>35</td>
-<td>REESE</td>
-<td>A reese bass: two detuned saws beating against each other through a slow filter, chorus and a plate.</td>
-<td>CUTOFF · DETUNE · DRIVE · GRIT</td>
-<td>medium</td>
-</tr>
-<tr class="even">
-<td>36</td>
-<td>FOLD BASS</td>
-<td>A wavefolded mono bass: a harmonic fold that a Func envelope pushes on every note, a filter and a plate.</td>
-<td>FOLD · MOTION · ROOM · GRIT</td>
-<td>medium</td>
-</tr>
-<tr class="odd">
-<td>37</td>
-<td>TIDAL BASS</td>
-<td>A bass the Tides moves in time: the cutoff, the colour and the drive follow a loop, with a chorus and a plate.</td>
-<td>TONE · TIDE · SPACE · GRIT</td>
-<td>bold</td>
+<td>GRIND</td>
+<td>GRIND · WAH · SPACE · GRIT</td>
+<td>1</td>
+<td>A gritty modern bass: Braids' wavetable FM, its index lifted by the
+mod envelope on each note, a low-pass to keep it dark.</td>
 </tr>
 </tbody>
 </table>
-<h3 id="textures-8">Textures (8)</h3>
+<h3 id="pads-3240">Pads (32–40)</h3>
 <table>
 <thead>
 <tr class="header">
 <th>#</th>
 <th>Preset</th>
+<th>Knobs</th>
+<th>Voices</th>
 <th>What it is</th>
-<th>K1 · K2 · K3 · K4</th>
-<th>Movement</th>
 </tr>
 </thead>
 <tbody>
+<tr class="odd">
+<td>32</td>
+<td>SYMPHONIC</td>
+<td>BOW · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>A string ensemble: three saws detuned a little, a wide chorus for
+the section, a slow bow and a hall.</td>
+</tr>
+<tr class="even">
+<td>33</td>
+<td>BRASS SWELL</td>
+<td>BLARE · VIBRATO · SPACE · GRIT</td>
+<td>6</td>
+<td>A brass section that swells in: a saw through a low-pass whose slow
+envelope opens each chord, a vibrato K2 fades in.</td>
+</tr>
+<tr class="odd">
+<td>34</td>
+<td>CHOIR LOFT</td>
+<td>VOWEL · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>A choir: Braids' FOF formant voice on a low vowel that a slow Tides
+loop moves, a wide chorus for the voices, a big hall.</td>
+</tr>
+<tr class="even">
+<td>35</td>
+<td>SUNRISE</td>
+<td>DAWN · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>A rising pad: detuned saws with an octave on top, the filter slowly
+opened over each chord by a Tides rise, chorus and hall.</td>
+</tr>
+<tr class="odd">
+<td>36</td>
+<td>CRYSTAL</td>
+<td>HARMONIC · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>A glass pad from the additive bank: a few pure harmonics, a Tides
+loop stepping slowly between them, a dotted delay and shimmer.</td>
+</tr>
+<tr class="even">
+<td>37</td>
+<td>HORIZON</td>
+<td>LIGHT · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>An evolving wavetable pad: a Tides loop scans the soft-to-bright
+bank slowly in two directions, chorus and a hall.</td>
+</tr>
 <tr class="odd">
 <td>38</td>
-<td>MODEL DIAL</td>
-<td>A vowel-organ texture where the first knob dials through four neighbouring Braids models while the Tides moves the cutoff and the colour.</td>
-<td>DIAL · MOTION · SPACE · GRIT</td>
-<td>subtle</td>
+<td>MIST</td>
+<td>CLOUD · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>A misty pad: Braids' granular cloud of tiny sine grains around each
+note, a wide chorus and a long hall.</td>
 </tr>
 <tr class="even">
 <td>39</td>
-<td>CHORD DRIFT</td>
-<td>Four-voice wavetable chords that drift in colour under a slow two-bar LFO, with a wide chorus and a hall.</td>
-<td>COLOUR · DRIFT · HALL · GRIT</td>
-<td>medium</td>
+<td>SPECTRAL</td>
+<td>VOICE · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>A vocal wavetable pad: the hollow, reedy bank scanned by a slow
+Tides loop, so the chord seems to sing changing vowels.</td>
 </tr>
 <tr class="odd">
 <td>40</td>
-<td>STRING BLOOM</td>
-<td>Harmonic chords that bloom through Rings' string and reverb, the position drifting slowly under an LFO.</td>
-<td>BRIGHT · STRUCT · SPACE · SWELL</td>
-<td>subtle</td>
+<td>ZEPHYR</td>
+<td>SWEEP · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>A swept pad: Braids' peaking-filter oscillator, its peak drifted by
+a slow Tides loop like a breeze, chorus and hall.</td>
 </tr>
-<tr class="even">
+</tbody>
+</table>
+<h3 id="leads-4145">Leads (41–45)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Preset</th>
+<th>Knobs</th>
+<th>Voices</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
 <td>41</td>
-<td>SINGING BOWL</td>
-<td>A struck singing bowl: a high FM overtone over a long, slowly beating ring, a chorus and a big hall.</td>
-<td>STRIKE · BEAT · HALL · CRACK</td>
-<td>subtle</td>
+<td>VINTAGE MONO</td>
+<td>BITE · VIBRATO · SPACE · GRIT</td>
+<td>1</td>
+<td>A vintage mono lead: two saws in unison and one an octave down, a
+four-pole low-pass with its own envelope, glide and vibrato.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>42</td>
-<td>ATMOSPHERE</td>
-<td>A wavetable atmosphere: a slow Tides loop and two Func cycles move the colour, the timbre and the cutoff, a tape delay and a shimmer reverb.</td>
-<td>TONE · MOTION · SPACE · GRIT</td>
-<td>medium</td>
-</tr>
-<tr class="even">
-<td>43</td>
-<td>TIDAL WASH</td>
-<td>A saw wash the Tides sweeps through a dark filter on a very slow loop, with chorus and a big hall.</td>
-<td>TONE · TIDE · WASH · GRIT</td>
-<td>bold</td>
+<td>CLARINET</td>
+<td>REED · VIBRATO · SPACE · GRIT</td>
+<td>1</td>
+<td>A clarinet: a triangle-square morph (odd harmonics, the clarinet's
+own), a soft breathy attack, a delayed vibrato, a hall.</td>
 </tr>
 <tr class="odd">
-<td>44</td>
-<td>TAPE KEYS</td>
-<td>Tape-worn keys: a saw through a Func envelope, a tape delay with wow and flutter, and a plate.</td>
-<td>TONE · WOW · DELAY · GRIT</td>
-<td>medium</td>
+<td>43</td>
+<td>PAN PIPES</td>
+<td>BREATH · VIBRATO · SPACE · GRIT</td>
+<td>1</td>
+<td>Pan pipes: a near-sine wave from the hollow bank with a breath of
+the OSC's noise under it, a vibrato K2 fades in, a hall.</td>
 </tr>
 <tr class="even">
+<td>44</td>
+<td>WILDFIRE</td>
+<td>FOLD · VIBRATO · SPACE · GRIT</td>
+<td>1</td>
+<td>A wavefolder lead: Braids folding a soft wave into a screaming one
+as K1 rises, a low-pass, a dotted delay.</td>
+</tr>
+<tr class="odd">
 <td>45</td>
-<td>FUNC PULSE</td>
-<td>A pulsing saw chord: two Func envelopes fire on a clock so the cutoff, the colour and the fall times breathe in rhythm, with a delay and a hall.</td>
-<td>PULSE · CLOCK · SPACE · GRIT</td>
-<td>medium</td>
+<td>OTHERWORLD</td>
+<td>VOICE · WAVER · SPACE · GRIT</td>
+<td>1</td>
+<td>A theremin: three sines in unison (K1 detunes the third), a long
+glide and a vibrato, a delay and a hall.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="textures-4650">Textures (46–50)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Preset</th>
+<th>Knobs</th>
+<th>Voices</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>46</td>
+<td>NEBULA</td>
+<td>DENSITY · DRIFT · SPACE · GRIT</td>
+<td>3</td>
+<td>A nebula: Braids' granular cloud excites Rings' strings and reverb,
+tuned to the held notes, a long dotted delay.</td>
+</tr>
+<tr class="even">
+<td>47</td>
+<td>STEP GATE</td>
+<td>GATE · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>A rhythmic pad: Tides fires a short decay on every sixteenth that
+opens the filter and the level, so held chords pulse in time.</td>
+</tr>
+<tr class="odd">
+<td>48</td>
+<td>SANDSTORM</td>
+<td>HOWL · DRIFT · SPACE · GRIT</td>
+<td>6</td>
+<td>Wind and sand: the OSC's noise alone through a resonant band-pass
+that follows the keys, a slow Tides loop gusting the cutoff.</td>
+</tr>
+<tr class="even">
+<td>49</td>
+<td>MODEM</td>
+<td>BAUD · SCATTER · SPACE · GRIT</td>
+<td>6</td>
+<td>A dial-up modem: Braids' QPSK data oscillator, a sample-and-hold LFO
+stepping its data in tempo, a fast ping-pong delay.</td>
+</tr>
+<tr class="odd">
+<td>50</td>
+<td>CIRCUIT BEND</td>
+<td>BEND · TREMOLO · SPACE · GRIT</td>
+<td>6</td>
+<td>A circuit-bent toy: Braids' wave map, its position thrown on every
+note by the envelope, a dotted delay and a plate.</td>
 </tr>
 </tbody>
 </table>
