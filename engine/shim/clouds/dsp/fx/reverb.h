@@ -63,7 +63,8 @@ class Reverb {
 
  private:
   template<class EN, int S>
-  void Run(EN& engine, FloatFrame* in_out, size_t size) {
+  // always inlined: its one caller is Process, which the rack runs from the FM-1's RAM code, where it may call nothing (16 Dec 2026)
+  inline __attribute__((always_inline)) void Run(EN& engine, FloatFrame* in_out, size_t size) {
     // This is the Griesinger topology described in the Dattorro paper
     // (4 AP diffusers on the input, then a loop of 2x 2AP+1Delay).
     // Modulation is applied in the loop of the first diffuser AP for additional

@@ -443,10 +443,61 @@ static void rc_tq_flush(void)                 /* the timed notes, at once (no re
     for (i = 0; i < k; i++)
         rc_do(rc_tq[i].type, 0, rc_tq[i].x, rc_tq[i].y);
 }
+/* (sound quality plan step 3, 16 Dec 2026) the resampler's loop, one output frame at a time: RAM code (fm1-base plat.h
+ * PLAT_RAM_CODE, section .app_ram), out of the way of the flash cache's misses. It calls nothing (everything in it is
+ * inlined: flatten), and fm1-base's build checks that it doesn't reach back into the flash (tools/ramcode.py); the
+ * flash calls it through a pointer (plat.h PLAT_FAR: RAM is out of a direct call's reach). -DRACK_NO_RAM leaves it in
+ * the flash. The computer's check (rack_host.c) and the host simulator: a plain function. */
+#if defined(RC_IN_UNITY) && defined(FM1B_BUILD) && !defined(PLAT_HOST) && !defined(RACK_NO_RAM)
+#define RC_RAM_FN __attribute__((section(".app_ram"), noinline, flatten))
+static inline __attribute__((always_inline)) void *rc_far_ptr(void *fn)
+{
+    void *volatile held = fn;                 /* read back from memory: the compiler no longer knows the target */
+    return held;
+}
+#define RC_RAM_CALL(fn) ((__typeof__(&(fn)))rc_far_ptr((void *)&(fn)))
+#else
+#define RC_RAM_FN
+#define RC_RAM_CALL(fn) (&(fn))
+#endif
+RC_RAM_FN static void rc_out_k(int32_t *lr, uint32_t n, uint32_t m, float gain, float g, float dg)
+{
+    float a, b;
+    uint32_t i, k, ph;
+    for (i = 0, k = 0, ph = rc_audio.ph; i < n; i++) {
+        /* output frame i falls ph/125 after position k: the 16 engine frames at positions k-14..k+1 (index k..k+15) */
+        const float *xl = rc_buf_l + (k < m ? k : m - 1u), *xr = rc_buf_r + (k < m ? k : m - 1u), *c;
+        uint32_t j;
+        a = b = 0.0f;
+        if (ph < RC_ROWS) {
+            c = rc_fir[ph];
+            for (j = 0; j < RC_TAPS; j++) { a += c[j] * xl[j]; b += c[j] * xr[j]; }
+        } else {
+            c = rc_fir[RC_P - ph] + RC_TAPS - 1u;
+            for (j = 0; j < RC_TAPS; j++) { a += c[-(int)j] * xl[j]; b += c[-(int)j] * xr[j]; }
+        }
+        ph += RC_Q - RC_P;                    /* the next output frame: 1 + 11/125 engine frames on */
+        k++;
+        if (ph >= RC_P) { ph -= RC_P; k++; }
+        if (a > rc_audio.peak) rc_audio.peak = a;
+        if (-a > rc_audio.peak) rc_audio.peak = -a;
+        a = a > 1.0f ? 1.0f : a < -1.0f ? -1.0f : a;
+        b = b > 1.0f ? 1.0f : b < -1.0f ? -1.0f : b;
+        if (dg != 0.0f) {
+            float gg = g < 0.0f ? 0.0f : g > 1.0f ? 1.0f : g;
+            a *= gg;
+            b *= gg;
+            g += dg;
+        }
+        lr[2u * i] = (int32_t)(a * gain);
+        lr[2u * i + 1u] = (int32_t)(b * gain);
+        rc_scope[(rc_scope_w + i) & (RC_SCOPE_N - 1u)] = (int16_t)((a + b) * 16383.0f);
+    }
+}
 static void rc_render(int32_t *lr, uint32_t n, float gain)
 {
-    float a, b, g = 1.0f, dg = 0.0f;
-    uint32_t i, m, k, ph, pos_end;
+    float g = 1.0f, dg = 0.0f;
+    uint32_t i, m, pos_end;
     if (rc_audio.pause_req || rc_audio.faded) {   /* a preset is loading: stand aside (silence) */
         rc_tq_flush();
         rc_audio.paused = rc_audio.pause_req;
@@ -500,35 +551,7 @@ static void rc_render(int32_t *lr, uint32_t n, float gain)
         g = (float)rc_audio.fin / (float)RC_FIN;
         dg = 1.0f / (float)RC_FIN;
     }
-    for (i = 0, k = 0, ph = rc_audio.ph; i < n; i++) {
-        /* output frame i falls ph/125 after position k: the 16 engine frames at positions k-14..k+1 (index k..k+15) */
-        const float *xl = rc_buf_l + (k < m ? k : m - 1u), *xr = rc_buf_r + (k < m ? k : m - 1u), *c;
-        uint32_t j;
-        a = b = 0.0f;
-        if (ph < RC_ROWS) {
-            c = rc_fir[ph];
-            for (j = 0; j < RC_TAPS; j++) { a += c[j] * xl[j]; b += c[j] * xr[j]; }
-        } else {
-            c = rc_fir[RC_P - ph] + RC_TAPS - 1u;
-            for (j = 0; j < RC_TAPS; j++) { a += c[-(int)j] * xl[j]; b += c[-(int)j] * xr[j]; }
-        }
-        ph += RC_Q - RC_P;                    /* the next output frame: 1 + 11/125 engine frames on */
-        k++;
-        if (ph >= RC_P) { ph -= RC_P; k++; }
-        if (a > rc_audio.peak) rc_audio.peak = a;
-        if (-a > rc_audio.peak) rc_audio.peak = -a;
-        a = a > 1.0f ? 1.0f : a < -1.0f ? -1.0f : a;
-        b = b > 1.0f ? 1.0f : b < -1.0f ? -1.0f : b;
-        if (dg != 0.0f) {
-            float gg = g < 0.0f ? 0.0f : g > 1.0f ? 1.0f : g;
-            a *= gg;
-            b *= gg;
-            g += dg;
-        }
-        lr[2u * i] = (int32_t)(a * gain);
-        lr[2u * i + 1u] = (int32_t)(b * gain);
-        rc_scope[(rc_scope_w + i) & (RC_SCOPE_N - 1u)] = (int16_t)((a + b) * 16383.0f);
-    }
+    RC_RAM_CALL(rc_out_k)(lr, n, m, gain, g, dg);
     rc_scope_w += n;
     if (n) {
         rc_audio.tail_l = (float)lr[2u * n - 2u] / gain;
