@@ -344,13 +344,66 @@ static void rc_voices(int n) { rc_push(RCE_VOICES, n, 0.0f, 0.0f); }
 static void rc_bend(float semis) { rc_push(RCE_BEND, 0, semis, 0.0f); }
 
 /* ------------------------------------------------------------------ audio --- */
+/* (sound-quality branch, 15 Dec 2026) The engine runs at 48 kHz; the FM-1's codec runs at 24 MHz / 544 =
+ * 44,117.647 Hz (felucca-bsp BOARD_IO.md; FM-1-RE: the stock firmware's 44118 Hz), not 44,100: exactly 125 output frames
+ * for every 136 engine frames. The output was a straight line between engine frames at 48000/44100 (aliases at -42 dB
+ * under a 5 kHz tone, -27 dB under 10 kHz, -1.3 dB at 10 kHz, and 0.7 cent flat); now each output frame is a 16-tap
+ * windowed-sinc filter over the engine frames around it (Kaiser, beta 9, cut 21 kHz), one of 125 phases, worked out
+ * once at start (rc_fir_init): aliases under -95 dB up to 15 kHz, flat to 15 kHz (-0.7 dB at 17 kHz), 7 engine frames
+ * (0.15 ms) later. About 32 multiply-adds a frame (on the computer about 110 instructions a frame more than the
+ * straight line; on the FM-1 an estimated 1 to 2 % of one core, to be measured). The table: 4 KB of RAM. */
 #define ENGINE_HZ 48000.0f
-#define CODEC_HZ 44100.0f
-#define RC_STEP (ENGINE_HZ / CODEC_HZ)        /* engine frames per output frame */
+#define CODEC_HZ 44117.647f
+#define RC_P 125u                             /* output frames ... */
+#define RC_Q 136u                             /* ... for this many engine frames */
+#define RC_STEP (136.0f / 125.0f)             /* engine frames per output frame (1.088) */
+#define RC_TAPS 16u
+#define RC_H (RC_TAPS - 1u)                   /* engine frames kept from the last block (positions -14..0) */
+#define RC_ROWS (RC_P / 2u + 1u)              /* phases 0..62 stored; phase p > 62 is row 125 - p backwards */
+static float rc_fir[RC_ROWS][RC_TAPS];
+
+static float rc_sinpi(float x)                /* sin(pi x), for the table at start only (no C library on the FM-1) */
+{
+    float y, y2, r;
+    int k;
+    k = (int)(x >= 0.0f ? x + 0.5f : x - 0.5f);  /* nearest whole number: x = k + y, |y| <= 0.5 */
+    y = (x - (float)k) * 3.14159265f;
+    y2 = y * y;
+    r = y * (1.0f - y2 / 6.0f * (1.0f - y2 / 20.0f * (1.0f - y2 / 42.0f * (1.0f - y2 / 72.0f * (1.0f - y2 / 110.0f * (1.0f - y2 / 156.0f))))));
+    return (k & 1) ? -r : r;
+}
+static float rc_i0_sq(float z2)               /* the Bessel function I0 of z, from z squared */
+{
+    float t = 1.0f, s = 1.0f;
+    int k;
+    for (k = 1; k < 40; k++) {
+        t *= z2 * 0.25f / (float)(k * k);
+        s += t;
+        if (t < s * 1e-9f)
+            break;
+    }
+    return s;
+}
+static void rc_fir_init(void)
+{
+    const float beta = 9.0f, cut = 2.0f * 21000.0f / 48000.0f, half = (float)(RC_TAPS / 2u);
+    float ib = 1.0f / rc_i0_sq(beta * beta), sum, *c;
+    uint32_t p, j;
+    for (p = 0; p < RC_ROWS; p++) {
+        c = rc_fir[p];
+        for (j = 0, sum = 0.0f; j < RC_TAPS; j++) {
+            float t = half - 1.0f - (float)j + (float)p / (float)RC_P, u = t / half, x = cut * t;
+            float w = u > -1.0f && u < 1.0f ? rc_i0_sq(beta * beta * (1.0f - u * u)) * ib : 0.0f;
+            c[j] = (x == 0.0f ? 1.0f : rc_sinpi(x) / (3.14159265f * x)) * w;
+            sum += c[j];
+        }
+        for (j = 0; j < RC_TAPS; j++)        /* each phase passes DC at exactly 1 */
+            c[j] /= sum;
+    }
+}
 
 static struct {
-    float hist_l, hist_r;                     /* the last engine frame used, position 0 */
-    float t;                                  /* where the next output frame falls after it, 0..1 */
+    uint32_t ph;                              /* where the next output frame falls after position 0, in 125ths of an engine frame */
     float peak;                               /* the loudest output since the screen last read it */
     volatile int pause_req, paused;           /* paused: the interrupt saw the request (shown, not needed) */
     volatile int fade_req, faded;             /* rc_fade_out: the next block fades to silence, then silence */
@@ -364,7 +417,7 @@ typedef char rc_bufn_check[RC_BUFN >= APP_BLOCK * 48000u / 44100u + 2u ? 1 : -1]
 #else
 #define RC_BUFN 512u                          /* the host tools (rack_host, render_preset ...): any block up to 512 engine frames (update 44: was 1024) */
 #endif
-static float rc_buf_l[RC_BUFN + 1u], rc_buf_r[RC_BUFN + 1u];  /* position 0: the last frame; then this block's */
+static float rc_buf_l[RC_H + RC_BUFN], rc_buf_r[RC_H + RC_BUFN];  /* RC_H frames from the last block (index RC_H - 1: position 0), then this block's */
 /* the screen's scope: the last 1024 output frames (mono, 16-bit), written by the audio interrupt, read by the main
  * loop (a frame torn between the two only draws one wrong pixel) */
 #define RC_SCOPE_N 1024u
@@ -392,8 +445,8 @@ static void rc_tq_flush(void)                 /* the timed notes, at once (no re
 }
 static void rc_render(int32_t *lr, uint32_t n, float gain)
 {
-    float pos_end, a, b, g = 1.0f, dg = 0.0f;
-    uint32_t i, m, k;
+    float a, b, g = 1.0f, dg = 0.0f;
+    uint32_t i, m, k, ph, pos_end;
     if (rc_audio.pause_req || rc_audio.faded) {   /* a preset is loading: stand aside (silence) */
         rc_tq_flush();
         rc_audio.paused = rc_audio.pause_req;
@@ -412,23 +465,23 @@ static void rc_render(int32_t *lr, uint32_t n, float gain)
             rc_audio.faded = 1;
         return;
     }
-    pos_end = rc_audio.t + (float)n * RC_STEP;
-    m = (uint32_t)pos_end;                    /* engine frames this block: positions 1..m */
+    if (!rc_fir[0][RC_TAPS / 2u - 1u])        /* (normally done before: rc_resume) */
+        rc_fir_init();
+    pos_end = rc_audio.ph + n * RC_Q;
+    m = pos_end / RC_P;                       /* engine frames this block: positions 1..m */
     if (m > RC_BUFN)
         m = RC_BUFN;
-    rc_buf_l[0] = rc_audio.hist_l;
-    rc_buf_r[0] = rc_audio.hist_r;
     {                                         /* (update 59) the block in pieces, each timed note at its frame */
         uint32_t done = 0;
         int q = 0, nq = rc_ntq;
         rc_ntq = 0;
         while (q < nq) {
-            uint32_t eo = (uint32_t)(rc_audio.t + (float)rc_tq[q].off * RC_STEP);   /* its engine frame */
+            uint32_t eo = (rc_audio.ph + (uint32_t)rc_tq[q].off * RC_Q) / RC_P;   /* its engine frame */
             if (eo > m) eo = m;
             if (eo > done) {
                 rk_render((int)(eo - done));
-                memcpy(rc_buf_l + 1 + done, rk_out_l(), (eo - done) * sizeof(float));
-                memcpy(rc_buf_r + 1 + done, rk_out_r(), (eo - done) * sizeof(float));
+                memcpy(rc_buf_l + RC_H + done, rk_out_l(), (eo - done) * sizeof(float));
+                memcpy(rc_buf_r + RC_H + done, rk_out_r(), (eo - done) * sizeof(float));
                 done = eo;
             }
             rc_do(rc_tq[q].type, 0, rc_tq[q].x, rc_tq[q].y);   /* (rc_at is 0 here: at once) */
@@ -436,8 +489,8 @@ static void rc_render(int32_t *lr, uint32_t n, float gain)
         }
         if (m > done) {
             rk_render((int)(m - done));
-            memcpy(rc_buf_l + 1 + done, rk_out_l(), (m - done) * sizeof(float));
-            memcpy(rc_buf_r + 1 + done, rk_out_r(), (m - done) * sizeof(float));
+            memcpy(rc_buf_l + RC_H + done, rk_out_l(), (m - done) * sizeof(float));
+            memcpy(rc_buf_r + RC_H + done, rk_out_r(), (m - done) * sizeof(float));
         }
     }
     if (rc_audio.fade_req) {                  /* fading out: 1 to 0 over this block */
@@ -447,14 +500,21 @@ static void rc_render(int32_t *lr, uint32_t n, float gain)
         g = (float)rc_audio.fin / (float)RC_FIN;
         dg = 1.0f / (float)RC_FIN;
     }
-    for (i = 0; i < n; i++) {
-        float p = rc_audio.t + (float)i * RC_STEP, f;
-        k = (uint32_t)p;
-        if (k >= m)
-            k = m - 1u;
-        f = p - (float)k;
-        a = rc_buf_l[k] + (rc_buf_l[k + 1u] - rc_buf_l[k]) * f;
-        b = rc_buf_r[k] + (rc_buf_r[k + 1u] - rc_buf_r[k]) * f;
+    for (i = 0, k = 0, ph = rc_audio.ph; i < n; i++) {
+        /* output frame i falls ph/125 after position k: the 16 engine frames at positions k-14..k+1 (index k..k+15) */
+        const float *xl = rc_buf_l + (k < m ? k : m - 1u), *xr = rc_buf_r + (k < m ? k : m - 1u), *c;
+        uint32_t j;
+        a = b = 0.0f;
+        if (ph < RC_ROWS) {
+            c = rc_fir[ph];
+            for (j = 0; j < RC_TAPS; j++) { a += c[j] * xl[j]; b += c[j] * xr[j]; }
+        } else {
+            c = rc_fir[RC_P - ph] + RC_TAPS - 1u;
+            for (j = 0; j < RC_TAPS; j++) { a += c[-(int)j] * xl[j]; b += c[-(int)j] * xr[j]; }
+        }
+        ph += RC_Q - RC_P;                    /* the next output frame: 1 + 11/125 engine frames on */
+        k++;
+        if (ph >= RC_P) { ph -= RC_P; k++; }
         if (a > rc_audio.peak) rc_audio.peak = a;
         if (-a > rc_audio.peak) rc_audio.peak = -a;
         a = a > 1.0f ? 1.0f : a < -1.0f ? -1.0f : a;
@@ -478,9 +538,11 @@ static void rc_render(int32_t *lr, uint32_t n, float gain)
         rc_audio.fin += n;
     if (rc_audio.fade_req)
         rc_audio.faded = 1;
-    rc_audio.hist_l = rc_buf_l[m];
-    rc_audio.hist_r = rc_buf_r[m];
-    rc_audio.t = pos_end - (float)m;
+    for (i = 0; i < RC_H; i++) {              /* the last RC_H frames (positions m-14..m) to the front for the next block */
+        rc_buf_l[i] = rc_buf_l[m + i];
+        rc_buf_r[i] = rc_buf_r[m + i];
+    }
+    rc_audio.ph = pos_end - m * RC_P;
 }
 
 /* the main loop: the audio interrupt stands aside from its next block on. It interrupts the main loop and runs to
@@ -508,8 +570,11 @@ static void rc_fade_pause(void)
 static void rc_resume(void)
 {
     rc_qtail = rc_qhead;                      /* notes queued for the old preset are dropped */
-    rc_audio.hist_l = rc_audio.hist_r = 0.0f;
-    rc_audio.t = 0.0f;
+    memset(rc_buf_l, 0, RC_H * sizeof(float));   /* the filter's history: silence */
+    memset(rc_buf_r, 0, RC_H * sizeof(float));
+    rc_audio.ph = 0u;
+    if (!rc_fir[0][RC_TAPS / 2u - 1u])        /* the filter's table, once (the main loop, before the sound starts) */
+        rc_fir_init();
     rc_heavy = 0;
     rc_heavy_streak = 0;
     rc_audio.fin = 0;                         /* the new sound fades in */
