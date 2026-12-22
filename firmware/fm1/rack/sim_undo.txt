@@ -1,5 +1,5 @@
 wait 400
-turn PRESET 43
+turn PRESET 40
 wait 1500
 key w5 down 100
 wait 300

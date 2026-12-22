@@ -35,7 +35,7 @@ key w0 up
 key w4 up
 key w7 up
 wait 1500
-turn PRESET 85
+turn PRESET 30
 wait 800
 key w0 down 100
 key w4 down 100
@@ -44,7 +44,7 @@ wait 3000
 shot hc_other_1.png
 wait 2000
 shot hc_other_2.png
-turn PRESET -83
+turn PRESET -28
 wait 120
 shot hc_morph_0.png
 wait 120

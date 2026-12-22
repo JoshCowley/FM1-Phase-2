@@ -27,9 +27,9 @@ shot home2_tide.png
 key w0 up
 key w4 up
 key w7 up
-turn PRESET 34
+turn PRESET 30
 wait 500
-expect entry 40
+expect entry 36
 wait 1200
 key w0 down 100
 key w4 down 100
@@ -37,17 +37,17 @@ wait 2500
 shot home2_rings.png
 key w0 up
 key w4 up
-turn PRESET -15
+turn PRESET -14
 wait 500
-expect entry 25
+expect entry 22
 wait 1200
 key w9 down 110
 wait 2500
 shot home2_lead.png
 key w9 up
-turn PRESET 9
+turn PRESET 8
 wait 500
-expect entry 34
+expect entry 30
 wait 1200
 key w0 down 100
 wait 800
@@ -61,13 +61,13 @@ spin K3 -6
 wait 600
 shot home2_knobs.png
 key w0 up
-turn PRESET -34
+turn PRESET -30
 wait 500
 expect entry 0
 wait 1200
-turn PRESET 25
+turn PRESET 22
 wait 500
-expect entry 25
+expect entry 22
 wait 1000
 key w9 down 110
 press ENV
@@ -80,7 +80,7 @@ key w9 up
 wait 300
 turn PRESET 18
 wait 500
-expect entry 43
+expect entry 40
 wait 1200
 tap FX
 wait 100
@@ -98,14 +98,14 @@ wait 100
 tap FX
 wait 400
 expect jam_on 0
-turn PRESET -28
+turn PRESET -30
 wait 500
-expect entry 15
+expect entry 10
 wait 1000
 # (2.53: the drum track and its HOME shots are gone)
 # update 41, step 4: what is being played (the notes band under the scope). The chord layer on (SEL: two taps), a held chord (F A C: "F"), a zone key held
 # changes it live (G# is MIN: "Fm", the A and the C go on, the A flat takes the A's place), then the arp running on the chord (its note beside the name).
-turn PRESET -14
+turn PRESET -9
 wait 600
 tap SEL
 wait 100

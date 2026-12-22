@@ -79,7 +79,7 @@ release OCT+
 wait 400
 shot copied.png
 tap HOME
-turn PRESET -1
+turn PRESET -2
 wait 600
 shot user.png
 reboot

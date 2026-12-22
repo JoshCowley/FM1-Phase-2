@@ -3485,7 +3485,7 @@ expect peak_db_max -60
 # preset 18 TONEWHEEL
 tap HOME
 wait 300
-turn PRESET 18
+turn PRESET 12
 wait 800
 key w1 down 100
 wait 6
@@ -4038,7 +4038,7 @@ wait 300
 # preset 27 SLOW STRINGS
 tap HOME
 wait 300
-turn PRESET 9
+turn PRESET 12
 wait 800
 key w1 down 100
 wait 6
@@ -4591,7 +4591,7 @@ wait 300
 # preset 33 WARM PAD
 tap HOME
 wait 300
-turn PRESET 6
+turn PRESET 5
 wait 800
 key w1 down 100
 wait 6
@@ -6250,7 +6250,7 @@ wait 300
 # preset 44 E PIANO
 tap HOME
 wait 300
-turn PRESET 7
+turn PRESET 8
 wait 800
 key w1 down 100
 wait 6
@@ -7356,7 +7356,7 @@ wait 300
 # preset 50 BS ANALOG (mono)
 tap HOME
 wait 300
-turn PRESET 5
+turn PRESET 7
 wait 800
 key w1 down 100
 wait 6
@@ -7909,7 +7909,7 @@ wait 300
 # preset 68 LD BRASS
 tap HOME
 wait 300
-turn PRESET 18
+turn PRESET 13
 wait 800
 key w1 down 100
 wait 6
@@ -9015,7 +9015,7 @@ wait 300
 # preset 76 PD CHOIR
 tap HOME
 wait 300
-turn PRESET 5
+turn PRESET 8
 wait 800
 key w1 down 100
 wait 6
@@ -9568,7 +9568,7 @@ wait 300
 # preset 98 CH DRAWBAR
 tap HOME
 wait 300
-turn PRESET 22
+turn PRESET 24
 wait 800
 key w1 down 100
 wait 6
@@ -10121,7 +10121,7 @@ wait 300
 # preset 107 CH HOUSE ORGAN
 tap HOME
 wait 300
-turn PRESET 9
+turn PRESET 10
 wait 800
 key w1 down 100
 wait 6
@@ -10675,7 +10675,7 @@ wait 300
 # preset 33 WARM PAD
 tap HOME
 wait 300
-turn PRESET 33
+turn PRESET 29
 wait 800
 tap SEL
 wait 500
@@ -11384,7 +11384,7 @@ wait 300
 # preset 18 TONEWHEEL
 tap HOME
 wait 300
-turn PRESET -15
+turn PRESET -17
 wait 800
 tap SEL
 wait 500
@@ -12093,7 +12093,7 @@ wait 300
 # preset 37 SAW LEAD (mono)
 tap HOME
 wait 300
-turn PRESET 19
+turn PRESET 22
 wait 800
 tap SEL
 wait 500
@@ -12802,7 +12802,7 @@ wait 300
 # ---- lost note-offs (host-only: ghost, dropoffs). A key-up the queue refuses is sent again; a gate nothing counts is ended
 tap HOME
 wait 300
-turn PRESET -4
+turn PRESET -5
 wait 800
 dropoffs 1
 key w5 down 100

@@ -1,5 +1,5 @@
 wait 400
-turn PRESET 31
+turn PRESET 26
 wait 1500
 key w1 down 100
 key w5 down 100
@@ -138,7 +138,7 @@ wait 600
 shot m_library.png
 tap HOME
 wait 400
-turn PRESET 7
+turn PRESET 8
 wait 1500
 press FX
 wait 800

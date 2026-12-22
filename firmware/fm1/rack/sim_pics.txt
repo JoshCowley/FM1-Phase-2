@@ -27,7 +27,7 @@ key w0 up
 key w4 up
 key w7 up
 wait 300
-turn PRESET 85
+turn PRESET 30
 wait 1200
 wait 300
 key w0 down 100
@@ -41,7 +41,7 @@ key w0 up
 key w4 up
 key w7 up
 wait 300
-turn PRESET -18
+turn PRESET -20
 wait 1200
 wait 300
 key w0 down 100
@@ -55,7 +55,7 @@ key w0 up
 key w4 up
 key w7 up
 wait 300
-turn PRESET -67
+turn PRESET -10
 wait 1200
 tap EDIT
 wait 300
@@ -73,7 +73,7 @@ wait 300
 press HOME
 release HOME
 wait 200
-turn PRESET 70
+turn PRESET 13
 wait 1200
 tap ENV
 wait 100
@@ -139,7 +139,7 @@ wait 300
 press HOME
 release HOME
 wait 200
-turn PRESET 17
+turn PRESET 19
 wait 1200
 tap FX
 wait 300
@@ -169,7 +169,7 @@ wait 300
 press HOME
 release HOME
 wait 200
-turn PRESET -32
+turn PRESET -28
 wait 1200
 tap FX
 wait 300
@@ -187,7 +187,7 @@ wait 300
 press HOME
 release HOME
 wait 200
-turn PRESET 3
+turn PRESET 1
 wait 1200
 tap FX
 wait 300
@@ -205,7 +205,7 @@ wait 300
 press HOME
 release HOME
 wait 200
-turn PRESET -59
+turn PRESET -6
 wait 1200
 tap FX
 wait 300
@@ -223,7 +223,7 @@ wait 300
 press HOME
 release HOME
 wait 200
-turn PRESET 85
+turn PRESET 30
 wait 1200
 tap LFO
 wait 300
@@ -277,7 +277,7 @@ wait 300
 press HOME
 release HOME
 wait 200
-turn PRESET -91
+turn PRESET -36
 wait 1200
 tap LFO
 wait 200

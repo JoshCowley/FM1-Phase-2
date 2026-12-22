@@ -40,7 +40,7 @@ wait 300
 press HOME
 release HOME
 wait 300
-turn PRESET 23
+turn PRESET 20
 wait 1200
 key w7 down 100
 wait 3000

@@ -17,7 +17,8 @@ from bank50_lib import P, BR, WV, RG, FL, PK, TD, CHO, REV, DLY
 
 FX_EP = {"FX1": "CHORUS", "FX2": "REVERB"}
 WB = [0.0, 0.34, 0.67, 1.0]
-LIVEN = True   # (round 4: the rules after bank(); False gives the bank as it was, for comparing)
+LIVEN = True
+SIGNATURE_ON = True   # (round 5: the signature presets in place of near-duplicates; False gives round 4's bank)   # (round 4: the rules after bank(); False gives the bank as it was, for comparing)
 
 
 def W(bank, x, y, **kw):
@@ -514,6 +515,7 @@ def bank(pool=None):
         voices=6, level=0.45, kind="arp",
         summary="A circuit-bent toy: Braids' wave map, its position thrown on every note by the envelope, a dotted delay and a plate."))
 
+    L = put_signature(L) if SIGNATURE_ON else L
     return [liven(q) for q in L] if LIVEN else L
 
 
@@ -618,3 +620,37 @@ def liven(q):
     else:
         _row(q, "RANDOM", tone, 0.05)
     return q
+
+
+# ===================================================================================================== ROUND 5 (22 Dec 2026)
+# The 9 signature presets (signature.py) join the bank. Each takes the place of a preset that measured as a near-duplicate of another
+# in its category (the distance between their spectra and how they move, rendered on round 4's phrases; work file r5/sim.py), so
+# the bank stays at 50 and every sound in it is a different one. KEYS had 23 of 50 and LEAD 5, so two leads and an FX texture take
+# keys' places. A new preset goes at the end of its category; LIVEN then runs on it like any other (it adds only the effects' rules,
+# since each already has its connection).
+SIGNATURE = {           # out: (in, the preset it was closest to); none of the out-going is one the checks or simulator scripts use
+    "DUB WOBBLE": ("NEON REESE", "OCTAVE PULSE"),
+    "SLIDE LINE": ("SUBTERRA", "FAT MONO"),
+    "SYMPHONIC": ("AURORA", "BRASS SWELL"),
+    "PING PLUCK": ("GLASS ARP", "CANDY PLUCK"),
+    "SPANISH": ("RING FORGE", "STEEL STRING"),
+    "RAGA STRING": ("TIDEPOOL", "SPINET"),
+    "TRANSISTOR": ("VOX MACHINA", "PUNCH REED"),
+    "CELTIC HARP": ("HALO LEAD", "UPRIGHT"),
+    "CANDY PLUCK": ("GRID PULSE", "PING PLUCK"),
+}
+
+
+def put_signature(L):
+    from signature import signature
+    new = {q["name"]: q for q in signature()}
+    names = [q["name"] for q in L]
+    for out, (inn, _) in SIGNATURE.items():
+        if out not in names or inn not in new:
+            raise SystemExit(f"bank50: signature swap {out} -> {inn}: not found")
+    L = [q for q in L if q["name"] not in SIGNATURE]
+    for out, (inn, _) in SIGNATURE.items():
+        q = new[inn]
+        last = max((i for i, x in enumerate(L) if x["cat"] == q["cat"]), default=len(L) - 1)
+        L.insert(last + 1, q)
+    return L

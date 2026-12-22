@@ -1,11 +1,11 @@
 wait 400
-turn PRESET 52
+turn PRESET 1
 wait 1500
 key w5 down 100
 key w9 down 100
 wait 400
 shot tidal.png
-turn PRESET -9
+turn PRESET -12
 wait 1500
 key w12 down 110
 wait 200

@@ -1,5 +1,5 @@
 wait 400
-turn PRESET 52
+turn PRESET 1
 wait 1500
 tap EDIT
 wait 400

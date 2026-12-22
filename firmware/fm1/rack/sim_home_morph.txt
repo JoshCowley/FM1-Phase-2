@@ -8,7 +8,7 @@ key w4 down 100
 key w7 down 90
 wait 700
 shot mo_fx.png
-turn PRESET 87
+turn PRESET 32
 wait 125
 shot mo_a0.png
 wait 125
@@ -19,7 +19,7 @@ wait 125
 shot mo_a3.png
 wait 800
 shot mo_other.png
-turn PRESET -86
+turn PRESET -31
 wait 125
 shot mo_b0.png
 wait 250

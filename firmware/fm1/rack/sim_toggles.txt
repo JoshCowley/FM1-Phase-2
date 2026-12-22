@@ -24,7 +24,7 @@ tap ARP
 wait 450
 shot t_arp_on.png
 wait 500
-turn PRESET 38
+turn PRESET 34
 wait 600
 press FX
 wait 800
