@@ -2688,7 +2688,10 @@ RAM_FN static void chorus_k(float* l, float* r, float base, float dbs, float dep
 #ifndef RACK_FM1
     if (delay_q16_) { chorus_l_[chorus_w_] = q16(chorus_l_[chorus_w_]); chorus_r_[chorus_w_] = q16(chorus_r_[chorus_w_]); }   // the FM-1 preview: 16-bit
 #endif
-    float dl = base + (1.0f + s) * depth * swing, dr = base + (1.0f - s * width) * depth * swing;
+    // (round 2) VIBRATO is all wet, so its two sides must agree for mono: WIDTH 0 is one vibrato on both, 1 the two sides swing
+    // opposite ways (as before at 1). CHORUS and FLANGER keep their sides as they were (the dry signal holds them together)
+    float dl = base + (1.0f + s) * depth * swing,
+          dr = base + (cmode == 2 ? 1.0f + s * (1.0f - 2.0f * width) : 1.0f - s * width) * depth * swing;
     auto tap = [](dsamp_t* buf, int w, float d) {
       float pos = w - d; while (pos < 0) pos += 4096.0f;
       int i0 = (int)pos; float fr = pos - i0;

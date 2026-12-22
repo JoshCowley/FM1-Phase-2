@@ -113,7 +113,7 @@ def bank(pool=None):
 
     a(P("TRANSISTOR", K, {"SRC": "BRAIDS", "SHP": "FILTER", "FX1": "CHORUS", "FX2": "REVERB"},
         {"SRC": BR("-_x3", 0.75, 0.5, 0.03), "SHP": FL("LP", 0.4, 0.1, 0.1, 0.0, 0.7, 0.0),
-         "FX1": CHO(0.3, "VIBRATO", 0.35, 0.25, 0.8), "FX2": REV("PLATE", 0.35, 0.1)},
+         "FX1": CHO(0.3, "VIBRATO", 0.35, 0.25, 0.0), "FX2": REV("PLATE", 0.35, 0.1)},   # (round 2: WIDTH 0.8 -> 0: a combo organ's vibrato is one sound; its two sides swinging apart left the left and right unrelated, hollow in mono)
         {"ATTACK": 0.01, "DECAY": 0.2, "SUSTAIN": 1.0, "RELEASE": 0.1, "VEL AMT": 0.0},
         "SHP.CUTOFF .35 0 1 L; SRC.COLOR .2 0 1 L; SHP.RESO .2 .4 1 L; SHP.DRIVE .3 .5 1 SL", "rotor",
         tone_lab="TAB", tone_txt="A soft, hollow tone at 0; brighter tabs come on by the middle and the top is a buzzing, fuzzy combo organ.",
