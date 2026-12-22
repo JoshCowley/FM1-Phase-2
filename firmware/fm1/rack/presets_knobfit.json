@@ -18,6 +18,29 @@
 ]
 ],
 "widen": 2.48
+},
+"touch": {
+"db": -0.17,
+"vel": 0.59
+}
+},
+"CALYPSO": {
+"touch": {
+"db": -0.11,
+"row": [
+"SRC.TIMBRE",
+0.12
+],
+"vel": 0.95
+}
+},
+"CELESTA": {
+"touch": {
+"row": [
+"SRC.SCAN X",
+0.12
+],
+"vel": 0.95
 }
 },
 "CHOIR LOFT": {
@@ -26,6 +49,25 @@
 0.0,
 -3.1
 ]
+},
+"touch": {
+"db": -0.16,
+"vel": 0.52
+}
+},
+"CHURCH BELL": {
+"touch": {
+"db": -0.69,
+"row": [
+"SHP.BRIGHT",
+0.08
+],
+"vel": 0.95
+}
+},
+"CIRCUIT BEND": {
+"touch": {
+"vel": 0.7
 }
 },
 "CLARINET": {
@@ -35,6 +77,10 @@
 2.7
 ],
 "widen": 1.4
+},
+"touch": {
+"db": -0.29,
+"vel": 0.75
 }
 },
 "CRYSTAL": {
@@ -48,6 +94,20 @@
 "FAT MONO": {
 "4": {
 "widen": 2.11
+},
+"touch": {
+"db": -0.28,
+"vel": 0.91
+}
+},
+"FM PUNCH": {
+"touch": {
+"db": -0.22,
+"row": [
+"SRC.TIMBRE",
+0.12
+],
+"vel": 0.8
 }
 },
 "GLASS ARP": {
@@ -56,6 +116,23 @@
 9,
 -2.2
 ]
+},
+"touch": {
+"db": 0.54,
+"vel": 0.88
+}
+},
+"GOSPEL": {},
+"GRID PULSE": {
+"touch": {
+"db": -0.4,
+"vel": 0.88
+}
+},
+"GRIND": {
+"touch": {
+"db": -0.33,
+"vel": 0.88
 }
 },
 "HALO LEAD": {
@@ -68,6 +145,10 @@
 2.2
 ],
 "widen": 2.83
+},
+"touch": {
+"db": -0.32,
+"vel": 0.79
 }
 },
 "HORIZON": {
@@ -76,6 +157,10 @@
 0.0,
 -3.8
 ]
+},
+"touch": {
+"db": -0.1,
+"vel": 0.47
 }
 },
 "LOG DRUM": {
@@ -90,6 +175,25 @@
 ]
 ],
 "widen": 3.5
+},
+"touch": {
+"row": [
+"SRC.TIMBRE",
+0.12
+],
+"vel": 0.95
+}
+},
+"MELLOW TINE": {
+"touch": {
+"db": -0.18,
+"vel": 0.95
+}
+},
+"MIST": {
+"touch": {
+"db": -0.18,
+"vel": 0.55
 }
 },
 "MODEM": {
@@ -104,6 +208,10 @@
 ]
 ],
 "widen": 3.33
+},
+"touch": {
+"db": -0.17,
+"vel": 0.62
 }
 },
 "NEBULA": {
@@ -118,6 +226,10 @@
 ]
 ],
 "widen": 3.5
+},
+"touch": {
+"db": -0.3,
+"vel": 0.71
 }
 },
 "NEON REESE": {
@@ -139,6 +251,10 @@
 ]
 ],
 "widen": 3.5
+},
+"touch": {
+"db": -0.35,
+"vel": 0.86
 }
 },
 "OCTAVE PULSE": {
@@ -164,6 +280,10 @@
 3.0
 ],
 "widen": 3.5
+},
+"touch": {
+"db": -0.31,
+"vel": 0.86
 }
 },
 "OTHERWORLD": {
@@ -172,16 +292,49 @@
 0.0,
 -2.8
 ]
+},
+"touch": {
+"db": -0.31,
+"vel": 0.78
+}
+},
+"PAN PIPES": {
+"touch": {
+"db": -0.26,
+"row": [
+"SRC.SCAN X",
+0.12
+],
+"vel": 0.84
 }
 },
 "PICK BASS": {
 "4": {
 "widen": 2.3
+},
+"touch": {
+"db": -0.14,
+"vel": 0.85
 }
 },
+"PIPEWORK": {},
 "POWER STAB": {
 "4": {
 "widen": 1.3
+},
+"touch": {
+"db": -0.3,
+"vel": 0.95
+}
+},
+"PRISM PLUCK": {
+"touch": {
+"db": -0.19,
+"row": [
+"SRC.SCAN X",
+0.12
+],
+"vel": 0.95
 }
 },
 "PULSE CLAV": {
@@ -197,6 +350,15 @@
 2.6
 ],
 "widen": 2.2
+},
+"touch": {
+"db": -0.13,
+"vel": 0.95
+}
+},
+"PUNCH REED": {
+"touch": {
+"vel": 0.95
 }
 },
 "RING FORGE": {
@@ -205,6 +367,12 @@
 9,
 0.0
 ]
+}
+},
+"ROUND SUB": {
+"touch": {
+"db": -0.38,
+"vel": 0.85
 }
 },
 "SANDSTORM": {
@@ -232,14 +400,33 @@
 ]
 ],
 "widen": 3.5
+},
+"touch": {
+"db": -0.43,
+"vel": 0.75
 }
 },
+"SPECTRAL": {
+"touch": {
+"db": -0.17,
+"vel": 0.54
+}
+},
+"SPINET": {},
 "STARLIGHT": {
 "1": {
 "level": [
 0.0,
 -2.5
 ]
+},
+"touch": {
+"db": -0.17,
+"row": [
+"SRC.TIMBRE",
+0.12
+],
+"vel": 0.95
 }
 },
 "STEEL STRING": {
@@ -276,11 +463,19 @@
 "SUBTERRA": {
 "4": {
 "widen": 1.32
+},
+"touch": {
+"db": -0.32,
+"vel": 0.88
 }
 },
 "SUNRISE": {
 "4": {
 "widen": 2.86
+},
+"touch": {
+"db": -0.16,
+"vel": 0.53
 }
 },
 "TEMPLE GONG": {
@@ -294,14 +489,27 @@
 "TIDEPOOL": {
 "4": {
 "widen": 1.3
+},
+"touch": {
+"db": -0.2,
+"vel": 0.95
 }
 },
+"UPRIGHT": {},
 "VIBRAPHONE": {
 "2": {
 "level": [
 0.0,
 2.3
 ]
+},
+"touch": {
+"db": -0.11,
+"row": [
+"SRC.SCAN X",
+0.12
+],
+"vel": 0.95
 }
 },
 "VINTAGE MONO": {
@@ -310,6 +518,14 @@
 0.0,
 2.7
 ]
+},
+"touch": {
+"db": -0.33,
+"row": [
+"SHP.CUTOFF",
+0.12
+],
+"vel": 0.77
 }
 },
 "VOX MACHINA": {
@@ -318,14 +534,23 @@
 0.0,
 4.2
 ]
+},
+"touch": {
+"db": -0.44,
+"vel": 0.95
 }
 },
+"WILDFIRE": {},
 "ZEPHYR": {
 "1": {
 "level": [
 0.0,
 -6.3
 ]
+},
+"touch": {
+"db": -0.12,
+"vel": 0.46
 }
 }
 }

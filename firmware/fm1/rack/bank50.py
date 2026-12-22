@@ -697,10 +697,35 @@ def _kf_base(q, dst):
     return (lambda: box[par], lambda v: box.__setitem__(par, v), (0.0, 1.0))
 
 
+def _touch(q, tr):
+    """round 8: how a preset answers playing harder. "vel": the amp's VEL AMT, the level moved so a note at velocity 0.75 (the
+    usual playing strength, and the phrases the loudness fit measured) plays as loud as before; "row": [dest, amount] a VELO row
+    on the tone, its parameter's base moved back by 0.75 x amount so a note at 0.75 sounds as before"""
+    amp = q["amp"]
+    if "vel" in tr:
+        a, b = amp.get("VEL AMT", 0.0), tr["vel"]
+        amp["VEL AMT"] = b
+        amp["LEVEL"] = round(min(1.0, amp["LEVEL"] * ((1 - 0.25 * a) / (1 - 0.25 * b)) ** 0.5), 4)   # (gain = LEVEL^2 x (1 - va + va x vel))
+    if "db" in tr:                      # the measured trim that brings a note at 0.75 back to the loudness it had
+        amp["LEVEL"] = round(min(1.0, amp["LEVEL"] * 10 ** (tr["db"] / 40)), 4)
+    if "row" in tr and len(q["matrix"]) < 12:
+        dst, amt = tr["row"]
+        b = _kf_base(q, dst)
+        if b is not None and dst.startswith(("SRC.", "SHP.")):
+            get, put, (lo, hi) = b
+            nb = get() - 0.75 * amt
+            if lo <= nb <= hi:
+                put(round(nb, 4))
+                q["matrix"].append(["VELO", dst, amt])
+
+
 def knob_fit(q, fit):
     f = fit.get(q["name"])
     if not f:
         return q
+    if "touch" in f:
+        _touch(q, f["touch"])
+        f = {k: v for k, v in f.items() if k != "touch"}
     q["mtgt"] = [list(t) for t in q["mtgt"]]
     for ks, rule in f.items():
         k = int(ks)
