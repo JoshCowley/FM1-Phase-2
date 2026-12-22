@@ -668,6 +668,9 @@ def put_signature(L):
 #                with its knobs at rest and only the travel either side grows. STEP targets (the glitch at the top) are left alone,
 #                and so are targets under way at rest on anything but a module's own parameter (a matrix row, an effect, the envelope
 #                or the LFOs: their sum at rest is not a plain one).
+#   "add": [[dst, depth, start, end, curve], ...]   (round 7) targets shaped by hand for knobs the two rules above could not fix;
+#                start "rest" is the knob's rest position, so they leave the rest sound alone; "ROW main" is the preset's strongest
+#                module row (its own connection), its depth taking that row's sign
 #   "level": [lo, hi]   dB to add at the knob's 0 and at its top (against the rest position), by AMP.LEVEL targets either side of
 #                the rest position, so the knob no longer swings the loudness; the level at rest stays as the loudness fit set it
 KNOBFIT = __import__("pathlib").Path(__file__).with_name("presets_knobfit.json")
@@ -722,6 +725,16 @@ def knob_fit(q, fit):
                 if lo <= nb <= hi:
                     put(round(nb, 4))
                     t[2] = round(nd, 3)
+        for dst, d, s, e, cv in rule.get("add", []):   # (round 7: targets added by hand; "rest" = the knob's rest position, so nothing moves at rest)
+            if dst == "ROW main":       # the preset's own strongest modulator row (a module's, A or B)
+                rows = [(abs(r[2]), i) for i, r in enumerate(q["matrix"]) if r[0][:2] in ("A ", "B ")]
+                if not rows:
+                    continue
+                i = max(rows)[1]
+                dst, d = f"ROW {i + 1}", d if q["matrix"][i][2] >= 0 else -d
+            s = m if s == "rest" else s
+            if sum(1 for t in q["mtgt"] if t[0] == k) < 8 and s < e:
+                q["mtgt"].append([k, dst, d, round(s, 3), e, cv])
         if "level" in rule:             # after the loudness fit, so q["amp"]["LEVEL"] is the level the preset plays at
             lev = q["amp"]["LEVEL"]
             lo, hi = rule["level"]          # dB at the knob's 0 and its top, against its rest position

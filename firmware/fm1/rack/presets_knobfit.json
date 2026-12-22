@@ -1,6 +1,22 @@
 {
 "AURORA": {
 "2": {
+"add": [
+[
+"ROW main",
+0.3,
+"rest",
+1.0,
+"LIN"
+],
+[
+"MOD A.FREQ",
+0.2,
+"rest",
+1.0,
+"LIN"
+]
+],
 "widen": 2.48
 }
 },
@@ -64,26 +80,85 @@
 },
 "LOG DRUM": {
 "2": {
+"add": [
+[
+"ROW 14",
+0.3,
+"rest",
+1.0,
+"LIN"
+]
+],
 "widen": 3.5
 }
 },
 "MODEM": {
 "2": {
+"add": [
+[
+"ROW 15",
+0.3,
+"rest",
+1.0,
+"LIN"
+]
+],
 "widen": 3.33
 }
 },
 "NEBULA": {
 "2": {
+"add": [
+[
+"ROW 13",
+0.3,
+"rest",
+1.0,
+"LIN"
+]
+],
 "widen": 3.5
 }
 },
 "NEON REESE": {
 "4": {
+"add": [
+[
+"SHP.CUTOFF",
+0.2,
+"rest",
+1.0,
+"LIN"
+],
+[
+"SHP.RESO",
+0.15,
+"rest",
+1.0,
+"LIN"
+]
+],
 "widen": 3.5
 }
 },
 "OCTAVE PULSE": {
 "4": {
+"add": [
+[
+"SHP.CUTOFF",
+0.2,
+"rest",
+1.0,
+"LIN"
+],
+[
+"SHP.RESO",
+0.15,
+"rest",
+1.0,
+"LIN"
+]
+],
 "level": [
 0.0,
 3.0
@@ -140,6 +215,22 @@
 ]
 },
 "4": {
+"add": [
+[
+"SHP.CUTOFF",
+0.2,
+"rest",
+1.0,
+"LIN"
+],
+[
+"SHP.RESO",
+0.15,
+"rest",
+1.0,
+"LIN"
+]
+],
 "widen": 3.5
 }
 },
