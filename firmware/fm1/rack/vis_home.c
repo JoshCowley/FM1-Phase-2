@@ -246,7 +246,7 @@ static const float *home_frame(uint32_t dt)
 {
     const float *mon = rk_monitor(RS_AMP);
     float raw = mon[48] > mon[49] ? mon[48] : mon[49], env = 0.0f, pkl3 = raw * 3.0f, tr = 0.0f, tg = 0.0f, tb = 0.0f, tw = 0.0f;
-    int i, k, ti[8], jam = jam_v[JV_ON] > 0.5f, lfo = 0, mseq = 0, gate = 0, pump = 0, knob = 0, ma, mb;
+    int i, k, ti[8], jam = jam_v[JV_ON] > 0.5f, lfo = 0, mseq = 0, gate = 0, knob = 0, ma, mb;
     cp_level(raw, dt);
     cp.nlive = 0;
     h2.ms = plat_ms();
@@ -321,7 +321,6 @@ static const float *home_frame(uint32_t dt)
         lfo |= src >= 13 && src <= 15;
         mseq |= src >= 17 && src <= 20;
         gate |= src >= 23 && src <= 24;
-        pump |= src == 25;
         knob |= src >= 1 && src <= 4;
     }
     h2.nm = 0;
@@ -337,7 +336,7 @@ static const float *home_frame(uint32_t dt)
         case 4: hi = gate ? HI_GATE : -1; for (k = 0; k < 2; k++) a = gp[k].on ? 1.0f : a; break;
         case 5: hi = knob ? HI_KNOB : -1; break;
         case 6: hi = jam ? HI_JAM : -1; for (k = 0; k < JAM_NM; k++) a = jam_m[k].lvl > a ? jam_m[k].lvl : a; break;
-        default: hi = dr.run || pump ? HI_DRUMS : -1; break;
+        default: hi = -1; break;
         }
         if (i < 2) {
             hi = id == 20 ? HI_PEAKS : id == 21 ? HI_TIDES : id == 23 ? HI_GRIDS : id == 24 ? HI_FUNC : -1;
@@ -358,14 +357,7 @@ static const float *home_frame(uint32_t dt)
         h2.md[h2.nm].act = h2.ea[hi];
         h2.nm++;
     }
-    h2.drum = 255;
-    if (dr.run) {
-        if (dr.hits != h2.hits) { h2.hits = dr.hits; h2.hit_at = plat_ms(); }
-        h2.drum = (uint8_t)(h2.nm - 1);
-        k = (int)(plat_ms() - h2.hit_at);
-        h2_ease(HI_DRUMS, k < 260 ? 1.0f - (float)k / 260.0f : 0.0f);
-        h2.md[h2.drum].act = h2.ea[HI_DRUMS];
-    }
+    h2.drum = 255;                            /* (2.53: the drum track is gone; no drum tile) */
     h2.jam = (uint8_t)jam;
     h2.sweep = (int8_t)(fm_clampf(rk_get_param(RS_GLO, FLT_SWEEP), -1.0f, 1.0f) * 100.0f);
     /* what each source moves */

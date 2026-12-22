@@ -10,11 +10,11 @@
  * On each page SELECT moves the cursor (the step, the bank, the row), ALGORITHM does the page's action, K1-K4 its four
  * values, drawn as dials. The pages draw a 94-row area in three bands (the canvas holds 40 rows). */
 
-enum { SQP_NOTES, SQP_PATTERN, SQP_SPICE, SQP_GEN, SQP_BANKS, SQP_SONG, SQP_DRUM, SQP_DKIT, SQP_DSOUND, SQP_DMIX, SQP_DFEEL, SQP_DGEN, SQP_DMIDI, SQP_DPUMP, SQP_N };   /* (the drum pages: DRUM on; 2.34: DRUM and KIT first, then the lane pages, then GEN and MIDI) */
-/* (2.34) SEQ's groups, a tap of SEQ goes to the next: the note pages, DRUM + KIT, LANE SOUND + MIX + TIMING, DRUM GENERATE + MIDI */
-static const uint8_t SQG_LO[5] = {0, SQP_DRUM, SQP_DSOUND, SQP_DGEN, SQP_N};
-static int sq_group(int sub) { int g = 0; while (g < 3 && sub >= SQG_LO[g + 1]) g++; return g; }
-static const char *const SQP_NAME[SQP_N] = {"NOTES", "PATTERN", "SPICE + CHANCE", "GENERATE", "BANKS", "SONG", "DRUM GRID", "KIT + PATTERNS", "LANE SOUND", "LANE MIX", "LANE TIMING", "DRUM GENERATE", "DRUM MIDI", "KICK PUMP"};
+enum { SQP_NOTES, SQP_PATTERN, SQP_SPICE, SQP_GEN, SQP_BANKS, SQP_SONG, SQP_N };   /* (2.53: the drum pages went with the drum track) */
+/* (2.53) one group of pages now the drum groups are gone: a tap of SEQ on a SEQ page goes to the next page */
+static const uint8_t SQG_LO[2] = {0, SQP_N};
+static int sq_group(int sub) { (void)sub; return 0; }
+static const char *const SQP_NAME[SQP_N] = {"NOTES", "PATTERN", "SPICE + CHANCE", "GENERATE", "BANKS", "SONG"};
 static const char *const GEN_TOOLS[] = {"EUCLID", "RANDOM", "ACID", "ARP UP", "ARP UPDN", "BERLIN", "OCTAVES", "OFFBEAT",
                                         "ROLLING", "STABS", "PROGRESS", "GATES", "SHIFT >", "SHIFT <", "REVERSE", "DOUBLE",
                                         "HALF", "CLEAR"};
@@ -41,23 +41,6 @@ static sq_step_t sq_clip[SQ_CLIP];            /* the steps hold SAVE copied (at 
 static int sq_nclip;
 #define sp_undo share.undo                    /* GEN and BANKS: the bank before, ALGO left puts it back (shares save.c's RAM) */
 
-static void pic_drum(void);                   /* the DRUM pages (drumpages.c, after this file) */
-static void pic_dsound(void);
-static void pic_dmix(void);
-static void pic_dfeel(void);
-static void pic_dgen(void);
-static void pic_dmidi(void);
-static void pic_dpump(void);
-static void pic_dkit(void);
-static int drum_save(void);
-static const char *drum_help(void);
-static void drum_tick(void);
-static void drum_header_text(char *t, const char *state);
-static void drum_dials(const char **l, char v[4][16], float *f);
-static void drum_encoders(const int32_t *e);
-static int drum_layer_keys(uint32_t keys, uint32_t prev);
-static void drum_layer_encoders(void);
-static void draw_drum_layer(void);
 static int is_seq_page(int pg) { return pg == PG_SEQ || pg == PG_MSEQ; }
 static sq_bank_t *cur_bank(void) { return &sqb[sq.bank]; }
 static void sq_touch(void) { sq_dirty |= (uint8_t)(1u << sq.bank); ui.redraw = 1; }
@@ -104,11 +87,11 @@ static void seq_dials(const char *const *l, char v[4][16], const float *f, uint1
         rrect(0, 0, 57, 32, l[i] ? K_CELL : GREY(9), 4);
         if (l[i]) {
             n[0] = (char)('1' + i);
-            cv_text(3, 0, &FONT_T, n, c == K_C_MSEQ || c == K_C_DRUMS ? c : KNOB_C[i]);   /* (update 51: each knob in its own colour, as on every page) */
+            cv_text(3, 0, &FONT_T, n, c == K_C_MSEQ ? c : KNOB_C[i]);   /* (update 51: each knob in its own colour, as on every page) */
             cv_text(11, 0, &FONT_T, l[i], K_DIM);
             cv_text_acc(4, 10, &FONT_T, v[i], K_FG);
             wv_idx = i;
-            slider(5, 23, 47, f[i], c == K_C_MSEQ || c == K_C_DRUMS ? c : KNOB_C[i], 0, 0.0f, 0.0f, f[i], 0.0f, K_CELL);
+            slider(5, 23, 47, f[i], c == K_C_MSEQ ? c : KNOB_C[i], 0, 0.0f, 0.0f, f[i], 0.0f, K_CELL);
         }
         cv_blit(2u + (uint32_t)i * 59u, 34);
     }
@@ -412,14 +395,6 @@ static void seq_area(void)
             case SQP_SPICE: pic_steps(1); break;
             case SQP_GEN: pic_gen(); break;
             case SQP_BANKS: pic_banks(); break;
-            case SQP_DRUM: pic_drum(); break;
-            case SQP_DSOUND: pic_dsound(); break;
-            case SQP_DMIX: pic_dmix(); break;
-            case SQP_DFEEL: pic_dfeel(); break;
-            case SQP_DGEN: pic_dgen(); break;
-            case SQP_DMIDI: pic_dmidi(); break;
-            case SQP_DPUMP: pic_dpump(); break;
-            case SQP_DKIT: pic_dkit(); break;
             default: pic_song();
         }
         cv_blit(6, (uint32_t)AREA_Y + (uint32_t)AB * (uint32_t)b);
@@ -486,9 +461,7 @@ static void draw_seq_page(void)
     } else if (mn.sub == SQP_SONG) {
         cat(t, sq.song_on ? " SONG ON" : " SONG OFF");
     }
-    if (mn.sub >= SQP_DRUM)
-        drum_header_text(t, state);
-    header(SQP_NAME[mn.sub], sq.armed || (sq.rec && sq.run) ? K_WARN : mn.sub >= 6 ? K_C_DRUMS : K_SEQC, t, IC_SEQ, SQG_LO[sq_group(mn.sub) + 1] - SQG_LO[sq_group(mn.sub)], mn.sub - SQG_LO[sq_group(mn.sub)]);   /* (2.34: the group's own dots) */
+    header(SQP_NAME[mn.sub], sq.armed || (sq.rec && sq.run) ? K_WARN : K_SEQC, t, IC_SEQ, SQG_LO[sq_group(mn.sub) + 1] - SQG_LO[sq_group(mn.sub)], mn.sub - SQG_LO[sq_group(mn.sub)]);   /* (2.34: the group's own dots) */
     seq_area();
     switch (mn.sub) {
     case SQP_NOTES: {
@@ -509,7 +482,7 @@ static void draw_seq_page(void)
         }
         seq_dials(l, v, f, K_SEQC);
         help(sp.lasso ? "LASSO: K1-K4 EDIT IT  TAP SEL: DONE" : artm ? "SEL HELD: K4 ARTICULATION" :
-             sq.run ? "SELECT: PAGE  K1 NOTE  EDIT: DELETE  SEQ: DRUMS" : "PLAY A KEY: WRITE  EDIT: DELETE  SEQ: DRUMS");
+             sq.run ? "SELECT: PAGE  K1 NOTE  EDIT: DELETE" : "PLAY A KEY: WRITE  EDIT: DELETE  SEQ: PAGE");
         break;
     }
     case SQP_PATTERN:
@@ -551,18 +524,6 @@ static void draw_seq_page(void)
         seq_dials(l, v, f, K_SEQC);
         help("SELECT: BANK   ALGO RIGHT: DO THE ACTION");
         break;
-    case SQP_DRUM:
-    case SQP_DSOUND:
-    case SQP_DMIX:
-    case SQP_DFEEL:
-    case SQP_DGEN:
-    case SQP_DMIDI:
-    case SQP_DPUMP:
-    case SQP_DKIT:
-        drum_dials(l, v, f);
-        seq_dials(l, v, f, K_C_DRUMS);
-        help(drum_help());
-        break;
     default:
         l[0] = "ROW"; l[1] = "BANK"; l[2] = "REPEATS"; l[3] = "TRANSP";
         int_text(sp.song_cur + 1, v[0]); f[0] = (float)sp.song_cur / 15.0f;
@@ -579,10 +540,6 @@ static void draw_seq_page(void)
 /* hold SEQ: the 16 white keys as steps, the held step's values beside them */
 static void draw_seq_layer(void)
 {
-    if (mn.sub >= SQP_DRUM) {
-        draw_drum_layer();
-        return;
-    }
     static const uint8_t WK[16] = PLAT_WHITE_KEYS;
     sq_bank_t *b = cur_bank();
     char t[48], u[8];
@@ -853,12 +810,8 @@ static void seq_encoders(void)
         if (e[5]) { int v = sqs.ms_smooth[sp.ms_lane] + (int)e[5]; sqs.ms_smooth[sp.ms_lane] = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v); ms_apply(); }
         return;
     }
-    if (mn.sub >= SQP_DRUM) {                 /* the drum pages: SELECT is the step or the lane (drumpages.c) */
-        drum_encoders(e);
-        return;
-    }
     if (e[0]) {                               /* SELECT: the sequencer's pages (update 39) */
-        mn.sub = sp.seq_sub = (mn.sub + (e[0] > 0 ? 1 : SQP_DRUM - 1)) % SQP_DRUM;   /* (2.34: round the notes group; the drum group has its own pages) */
+        mn.sub = sp.seq_sub = (mn.sub + (e[0] > 0 ? 1 : SQP_N - 1)) % SQP_N;   /* (2.34: round the notes group) */
         sp.lasso = 0;
         e[0] = 0;
         ui.clear = 1;
@@ -1090,9 +1043,7 @@ static void seq_buttons(uint32_t press, uint32_t btn)
             go(PG_SEQ);
             mn.sub = sp.seq_sub;
         } else {                              /* (2.34) tapped again: the next group, on the page it was last on */
-            int g = sq_group(mn.sub), g2 = (g + 1) % 4;
-            sp.seq_mem[g] = mn.sub - SQG_LO[g];
-            mn.sub = sp.seq_sub = SQG_LO[g2] + sp.seq_mem[g2];
+            mn.sub = sp.seq_sub = (mn.sub + 1) % SQP_N;   /* (2.53: the next page; the drum groups are gone) */
             sp.lasso = 0;
             ui.clear = 1;
         }
@@ -1133,8 +1084,6 @@ static int seq_layer_keys(uint32_t keys, uint32_t prev)
     int w;
     if (!sp.layer)
         return 0;
-    if (mn.sub >= SQP_DRUM)
-        return drum_layer_keys(keys, prev);
     for (w = 0; w < 16; w++) {
         uint32_t bit = 1u << WK[w];
         int i = sp.layer_page * 16 + w;
@@ -1163,10 +1112,6 @@ static void seq_layer_encoders(void)
 {
     sq_bank_t *b = cur_bank();
     int k;
-    if (mn.sub >= SQP_DRUM) {
-        drum_layer_encoders();
-        return;
-    }
     for (k = 0; k < 4; k++) {
         int32_t e = plat_enc(EN_K1 + k);
         sq_step_t *s;
@@ -1194,7 +1139,6 @@ static void seq_layer_encoders(void)
 /* the main loop, each frame: step entry's cursor, keys write the cursor's step on NOTES while stopped */
 static void seq_tick(void)
 {
-    drum_tick();
     sq_entry_on = mn.page == PG_SEQ && mn.sub == SQP_NOTES && !sq.run && !sp.layer;
     if (sq_entry_done) {
         sq_entry_done = 0;
@@ -1204,9 +1148,5 @@ static void seq_tick(void)
 }
 static void seq_save(void)
 {
-    if (mn.page == PG_SEQ && mn.sub >= SQP_DRUM) {   /* on a drum page: the drums (the live pattern, the kit, the settings) */
-        app_say(drum_save() ? "DRUMS NOT SAVED" : "DRUMS SAVED", "");
-        return;
-    }
     app_say(sq_save_all() ? "SEQUENCER NOT SAVED" : "SEQUENCER SAVED", "");
 }

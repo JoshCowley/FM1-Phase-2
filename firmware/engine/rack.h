@@ -60,7 +60,6 @@ int fx_bypass(int slot);
 void set_tune(int note, float semitones);
 void set_bend(float semitones);
 void set_ext(int i, float v);    // modulation lanes
-void pump_set(float depth, float release_s, float shape, int target);   // update 41 step 5: the kick ducking the synth (0 depth: off)
 void set_ext_slew(int i, float s);
 void note_on(float note, float velocity);
 void note_off(float note);
@@ -101,21 +100,6 @@ int shed_helps(void);
 int list_map(int module, int i);   // (update 61) a Braids shape (module 2) or Rings model (10) as it plays: a withdrawn one gives the nearest kept
 void core_stats(uint32_t *job, uint32_t *wait, uint32_t *inl);
 void core_stats_reset(void);
-// FM1 Phase 2 step 1 (drums; built with RACK_DRUMS, else these do nothing): four drum voices of Braids' drum models (rack.cc "DRUMS").
-// drum_hit: voice 0-3, model 0-8 (KICK, SNARE, CYMBAL, STRUCK DRUM, STRUCK BELL, FILTERED NOISE, CLOCKED NOISE, PARTICLE NOISE, TWIN PEAKS), the note, the
-// model's two parameters 0..1, DECAY (seconds to fall 60 dB), LEVEL, PAN -1..1, SEND 0..1 (the share that goes through the effects).
-// drum_run: the firmware's pattern is playing; drum_busy: IF BUSY 0 NONE, 1 DRUM (a drum voice drops while the second core is slow), 2 VOICES.
-// drum_status: 0 voices sounding, 1 arena bytes taken, 2 a drum voice dropped now, 3 blocks rendered in a job, 4 blocks rendered by the first core, 5 has room
-void drum_hit(int voice, int model, float note, float p1, float p2, float decay, float level, float pan, float send);
-void drum_run(int on);
-void drum_busy(int mode);
-void drum_off(void);
-void drum_cut(int voice);   // a CHOKE: the voice dies away in about 8 ms
-int drum_status(int what);
-#ifdef RACK_HOST_CHECKS
-int drum_identity(int model, int blocks, uint32_t seed);   // the host check: samples that differ between the stock Braids class and the drum copy
-int drum_sizes(int what);
-#endif
 #endif
 
 #ifdef __cplusplus

@@ -69,11 +69,14 @@ void rk_set_worker_ex(void (*sync)(void), int (*on)(void));   /* update 9: the p
 void rk_set_ticks(uint32_t (*ticks)(void));
 void rk_core_stats(uint32_t *job, uint32_t *wait, uint32_t *inl);
 void rk_core_stats_reset(void);
-void rk_drum_hit(int voice, int model, float note, float p1, float p2, float decay, float level, float pan, float send);   /* FM1 Phase 2 step 1: the drum voices */
-void rk_drum_run(int on);
-void rk_drum_busy(int mode);
-void rk_drum_off(void);
-int rk_drum_status(int what);
+/* (2.53: the drum track is gone from the firmware. The bench's DRUMS cases stay in the list, as the Clouds ones did after 2.48, so the older CSVs still line up;
+ * with these empty stand-ins they now measure their base with no drums, and bench_host no longer checks the kit's voices) */
+static void rk_drum_hit(int voice, int model, float note, float p1, float p2, float decay, float level, float pan, float send)
+{ (void)voice; (void)model; (void)note; (void)p1; (void)p2; (void)decay; (void)level; (void)pan; (void)send; }
+static void rk_drum_run(int on) { (void)on; }
+static void rk_drum_busy(int mode) { (void)mode; }
+static void rk_drum_off(void) {}
+static int rk_drum_status(int what) { (void)what; return 0; }
 /* the second core, when the platform has it (app.c: plat_cpu2_*; bench_host.c: a worker that runs the job at once):
  * the 2 CORES cases hand it half the voices; every other case runs on one core */
 static int (*bench_cpu2_run)(void (*)(uint32_t), uint32_t);

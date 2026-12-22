@@ -41,15 +41,11 @@ for _k, _v in make_mutable_slim.files(EUR).items():
         hdrs[_k] = _v
 # (2.48: Clouds is gone: its granular_processor, correlator, resources and phase-vocoder units, and their changed copies, are not made; the reverb is its fx_engine.h and the engine's own reverb.h)
 
-# FM1 Phase 2 step 1 (drums): Braids' digital oscillator as a changed copy that knows only the drum models (common/make_drum_osc.py): the header
-# units/rack_drum_osc.h (the engine includes it; fm1.toml puts units/ on the include path) and the unit mi_braids_drum_oscillator.cc
+# (2.53: the drum track is gone; no drum-only Braids oscillator)
 import sys as _sys
 _sys.path.insert(0, str(HERE.parent / "common"))
-import make_drum_osc
 _eur2 = Path(os.environ["EURORACK"]) if os.environ.get("EURORACK") else HERE.parent.parent.parent.parent / "eurorack"
-_d = make_drum_osc.make(_eur2)
-(units / "rack_drum_osc.h").write_text(_d["rack_drum_osc.h"])
-want["mi_braids_drum_oscillator.cc"] = _d["mi_braids_drum_oscillator.cc"]
+
 
 # 2.48: Plaits' wavetable engine as the WAVE source (common/make_wave_osc.py): the header units/rack_wave_osc.h (the engine includes it) and the data unit
 import make_wave_osc

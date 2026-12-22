@@ -13,7 +13,7 @@ mkdir -p $OUT
 # RACK_FLAGS: extra compiler flags, e.g. RACK_FLAGS=-DRACK_WITH_GRAIN to build the shelved GRAIN source in (off by default).
 # A change of flags clears the objects (a stale .o from the other setting would be linked otherwise).
 RACK_FLAGS="${RACK_FLAGS:-}"
-CLF="-DRACK_DRUMS -DRACK_HOST_CHECKS"
+CLF="-DRACK_HOST_CHECKS"
 [ "$(cat $OUT/.flags 2>/dev/null)" = "$RACK_FLAGS" ] || { rm -f $OUT/*.o $OUT/*.oa $OUT/*.oc $OUT/*.od $OUT/*.or; echo "$RACK_FLAGS" > $OUT/.flags; }
 python3 make_presets.py --full
 EURORACK="$EURORACK" python3 make_units.py
@@ -27,7 +27,6 @@ for src in $(grep -vE '^(elements|warps|marbles|plaits)/' $ENG/sources.txt) ; do
   # (update 27: the shim header is an input too)
   [ -f "$o" -a "$o" -nt "$in" -a "$o" -nt "$ENG/shim/clouds/dsp/fx/reverb.h" ] || { echo "c++ $src"; $CXX -c "$in" -o "$o"; }
 done
-$CXX -c units/mi_braids_drum_oscillator.cc -o $OUT/x_drum_osc.o   # step 1 (drums): the drum-only copy of Braids' digital oscillator (make_units.py)
 $CXX -c units/mi_plaits_wave_data.cc -o $OUT/x_wave_data.o   # 2.48: the wavetable source's data (make_wave_osc.py)
 $CXX -c $ENG/grids_nodes.cc -o $OUT/x_grids_nodes.o
 $CXX -c $ENG/rack.cc -o $OUT/rack.o

@@ -22,7 +22,7 @@ cpu2_fallback = true
 gen = ["make_units.py", "make_font.py {gen}"]   # (update 51: make_font.py, FM1 Rack's own typeface, over fm1-base's)
 o2 = ["units/*.cc"]
 o2_cflags = ["-std=gnu++11", "-w", "-fbuiltin", "-fno-exceptions", "-fno-rtti", "-DTEST", "-DRACK_FM1", "-DRACK_LITE",
-             "-DRACK_ARENA_KB=304", "-DRACK_ARENA_POOL", "-DRACK_RINGS16", "-DRACK_NO_PLAITS", "-DRACK_DRUMS", "-DRACK_BRAIDS_TRIM", "-DRACK_WAVE", "-DRACK_OUTN=288", "-O2", "-fdata-sections"]
+             "-DRACK_ARENA_KB=304", "-DRACK_ARENA_POOL", "-DRACK_RINGS16", "-DRACK_NO_PLAITS", "-DRACK_BRAIDS_TRIM", "-DRACK_WAVE", "-DRACK_OUTN=288", "-O2", "-fdata-sections"]
 # WAVE (Plaits' wavetable engine, MIT; 2.48) is a source: -DRACK_WAVE (engine/rack.cc, units/rack_wave_osc.h and the 50,688 B wave data from common/make_wave_osc.py).
 # Clouds (the granular processor) was removed in 2.48; the second core renders half the voices only.
 # GRAIN (the home-made granular source) is SHELVED: compiled only with -DRACK_WITH_GRAIN, which is not in o2_cflags above. To build it in, add

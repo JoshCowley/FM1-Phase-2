@@ -827,11 +827,11 @@ static void home_chips(void)
             cv_text(7, 2, &FONT_T, s, K_BG);
         }
     }
-    if ((sq.run || dr.run) && !warn) {   /* update 40: the beat is playing: the tempo, and the drums */
+    if (sq.run && !warn) {   /* update 40: the beat is playing: the tempo */
         int bpm = (int)(tempo_bpm() + 0.5f), w;
         t[0] = 0;
         int_text(bpm, t);
-        cat(t, dr.run ? " BPM + DRUMS" : " BPM");
+        cat(t, " BPM");
         w = text_w(&FONT_T, t) + 12;
         rrect(4, 2, w, 11, K_SEQC, 3);
         cv_rect(7, 4, 1, 7, K_BG);                /* a play triangle */

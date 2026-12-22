@@ -10,8 +10,6 @@
  *   5. the overload shed;
  *   8. the knob layer (update 18): the curve maths, and MACRO TEST's eight K1 targets (presets_macrotest.h).
  *   10. the filter's SWEEP (update 26): darker down, brighter up, the matrix's LFO on the cutoff still moves it.
- *   12. the drum voices (step 1 of the drum track, drum_check.c): bit-identical models, hits, cores, IF BUSY.
- *   13. the drum sequencer (step 2, drumseq_check.c): hits on the steps at the tempo and the clock, MIDI out per lane, ratchet, nudge, chance, mute, idle.
  *   15. the GATE PATTERN (21 Nov 2026, gate_check.c): hits on the Euclid steps at the tempo, CHANCE, retriggers an LFO and PEAKS' envelope.
  *   11. JAM's moves (update 28, jam.c): each changes its parameters while on and gives back exactly the preset's own values
  *       (HOLD and LATCH, and jam_clear), moves stack, the clocked ones follow the tempo, the velocity scales them.
@@ -22,12 +20,6 @@
 #include <math.h>
 #include "rack_core.c"
 #include "host_cpu2.h"
-#include "drum_check.c"
-#include "drumseq.c"
-#include "drumseq_check.c"
-#include "drum_sound.c"
-#include "drum_timing_check.c"
-#include "pump_check.c"
 #include "jam.c"
 
 typedef struct { uint8_t fn, a, b, c, d; float x, y, z, w; } full_op_t;
@@ -234,38 +226,6 @@ int main(int argc, char **argv)
     static float a[48000], b[48000];
     static const int CHORD[6] = {48, 52, 55, 59, 62, 65};
     int k, i, fails = 0;
-    if (argc == 6 && !strcmp(argv[1], "--drum")) {   /* FM1 Phase 2 step 1: one drum case, its output on stdout (drum_check.c) */
-        static float o[2 * DC_BLK * DC_BLOCKS];
-        dc_play(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), o);
-        fwrite(o, sizeof(float), 2 * DC_BLK * DC_BLOCKS, stdout);
-        return 0;
-    }
-    if (argc == 3 && !strcmp(argv[1], "--pump"))   /* update 41 step 5: the pump demo (pump_check.c) */
-        return !strcmp(argv[2], "cost") ? pump_cost() : pump_demo(argv[2]);
-    if (argc >= 3 && !strcmp(argv[1], "--dsound"))   /* update 41 step 2: the kits measured (drum_sound.c) */
-        return ds_main(argc, argv);
-    if (argc == 2 && !strcmp(argv[1], "--drums")) {   /* section 12 alone */
-        drum_checks(argv[0], &fails);
-        printf(fails ? "%d FAILED\n" : "all passed\n", fails);
-        return fails != 0;
-    }
-    if (argc == 2 && !strcmp(argv[1], "--dkit")) {    /* 12g alone */
-        dkit_checks(&fails);
-        return fails != 0;
-    }
-    if (argc == 2 && !strcmp(argv[1], "--dtimecheck")) {   /* section 14 alone */
-        dt_checks(&fails);
-        return fails != 0;
-    }
-    if (argc >= 2 && !strcmp(argv[1], "--dtime"))     /* section 14's numbers by hand */
-        return dt_cli(argc, argv);
-    if (argc == 3 && !strcmp(argv[1], "--drumdemo"))
-        return drum_demo(argv[2]);
-    if (argc == 2 && !strcmp(argv[1], "--dseq")) {    /* section 13 alone */
-        dseq_checks(&fails);
-        printf(fails ? "%d FAILED\n" : "all passed\n", fails);
-        return fails != 0;
-    }
     if (argc == 2 && !strcmp(argv[1], "--shapes")) {   /* section 16 alone */
         shape_checks(&fails);
         printf(fails ? "%d FAILED\n" : "all passed\n", fails);
@@ -692,16 +652,11 @@ int main(int argc, char **argv)
         if (bad11)
             fails++;
     }
-    drum_checks(argv[0], &fails);   /* 12 (FM1 Phase 2 step 1: the drum voices) */
-    dkit_checks(&fails);            /* 12g (step 3: the factory kits through the engine) */
-    dseq_checks(&fails);            /* 13 (step 2: the drum sequencer) */
-    dt_checks(&fails);             /* 14 (timing: drums stopped cost nothing; drums playing on a heavy preset stay under the overload guard) */
     gc_self = argv[0];
     gate_checks(&fails);           /* 15 (the GATE PATTERN: gatepat.c, and the engine's GATE 1 / 2 sources) */
     shape_checks(&fails);          /* 16 (update 61: the withdrawn Braids shapes and Rings models) */
     fails += check_guard_5b();     /* 5b and 7h's guard half (update 63) run last: their renders move the engine's clock, which 10, 15 and 16 read */
     fails += check_guard_7h();
-    pump_checks(&fails);           /* 17 (update 41 step 5: PUMP, the kick ducking the synth; last: it leaves the engine as a patch change does) */
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;
 }

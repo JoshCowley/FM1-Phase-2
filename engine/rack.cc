@@ -25,10 +25,6 @@
 #include "plaits/dsp/voice.h"
 #endif
 #include "braids/macro_oscillator.h"
-#if defined(RACK_DRUMS) && defined(RACK_FM1)
-#include "rack_drum_osc.h"   // FM1 Phase 2 step 1: Braids' drum models without the delay lines (make_drum_osc.py writes it)
-#define HAVE_DRUMS 1
-#endif
 #if defined(RACK_WAVE) && defined(RACK_FM1)
 #include "rack_wave_osc.h"   // FM1 Phase 2 2.48: Plaits' wavetable engine as the WAVE source (make_wave_osc.py writes it, and the wave data unit)
 #define HAVE_WAVE 1
@@ -333,56 +329,10 @@ static warps::Modulator warps_[MAXV];
 #endif
 #endif
 static Svf svf_[MAXV], svf2_[MAXV];
-#ifdef HAVE_DRUMS
-// ---- DRUMS (FM1 Phase 2 step 1). Four drum voices, each a trimmed Braids oscillator (braids_drum::DrumOscillator, about 0.5 KB: no delay
-// lines) struck by rk_drum_hit with its model, pitch, two parameters, decay, level, pan and send. They are not the synth's voices: no
-// envelope, filter or matrix, only the oscillator, an amplitude decay (a one-pole fall, T60 = the hit's DECAY: Braids' hat and cymbal do
-// not decay by themselves) and the mix. Everything (voices, mix buffers) is in the arena, carved when the patch is laid out; nothing is
-// static but a pointer and a few flags, and with no voice sounding the whole thing costs one comparison a block.
-// The mix: each hit's level is split by SEND into a wet part, added to the signal before the effects, and a dry part, added after them.
-// Rendered by whichever core has the job (the second core's: the voices' job; the first when it is not out) into
-// out[w]; the first core adds out[r], the block before's, so the drums arrive one block (1 ms) after the hit whichever core renders them.
-#define DR_N 4
-enum { DM_KICK, DM_SNARE, DM_CYMBAL, DM_STRUCK_DRUM, DM_STRUCK_BELL, DM_FILTERED_NOISE, DM_CLOCKED_NOISE, DM_PARTICLE_NOISE, DM_TWIN_PEAKS, DM_N };
-static const int DM_SHAPE[DM_N] = {
-  braids::MACRO_OSC_SHAPE_KICK - braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD, braids::MACRO_OSC_SHAPE_SNARE - braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD,
-  braids::MACRO_OSC_SHAPE_CYMBAL - braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD, braids::MACRO_OSC_SHAPE_STRUCK_DRUM - braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD,
-  braids::MACRO_OSC_SHAPE_STRUCK_BELL - braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD, braids::MACRO_OSC_SHAPE_FILTERED_NOISE - braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD,
-  braids::MACRO_OSC_SHAPE_CLOCKED_NOISE - braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD, braids::MACRO_OSC_SHAPE_PARTICLE_NOISE - braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD,
-  braids::MACRO_OSC_SHAPE_TWIN_PEAKS_NOISE - braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD };
-struct DrumVoice {
-  braids_drum::DrumOscillator osc;
-  float env, dec;               // the amplitude: 1 at the hit, times dec each frame
-  float gl, gr, wl, wr;         // the hit's dry and wet gains, left and right
-  int16_t pitch, p1, p2, pitch2;   // pitch2: the same note asked two octaves up (the oscillator is tuned for 96 kHz), for the 24 kHz render
-  uint8_t shape, active, model, fading, hr;   // hr (2.51): rendered at 24 kHz (the tonal models: KICK, STRUCK DRUM, STRUCK BELL, and a note within the oscillator's range)   // fading: cut (a choke, or stolen): dying away in 8 ms, not counted as sounding
-  float last, off;              // the last sample sent (pre-gain), and a step still being smoothed away: a hit on a sounding voice starts from where it was
-  // update 41 step 2: the KICK's sine body (a pitch that falls to its note) and click; the hat voice's sizzle (noise and metallic partials). Both ride the hit's envelope.
-  float bph, bf, bfx, bfd, bg;  // body: phase, final frequency (cycles a frame), the excess above it, its fall a frame, level
-  float cph, cenv, cg;          // click: phase, envelope, level
-  float sg, hp, r1, r2, olp, sph[4]; // sizzle: level, the noise's high-pass state, the ring's two states, the partials' phases
-  uint32_t rng;
-};
-// a sine, sin(2 pi p) for p in [0, 1): the parabola with its correction (error under 0.1 %), no libm
-static inline float drum_sin(float p) { float x = p < 0.5f ? p : p - 1.0f; float y = 16.0f * x * (0.5f - (x < 0.0f ? -x : x)); return 0.225f * (y * (y < 0.0f ? -y : y) - y) + y; }
-struct DrumBus {
-  DrumVoice v[DR_N];
-  float out[2][4][BLOCK];       // [buffer][dry left, dry right, wet left, wet right]
-};
-static DrumBus* drum_ = nullptr;
-static uint8_t drum_w_ = 0, drum_r_ = 1;            // the buffer this block's render writes; the one the block before wrote (read now)
-static uint8_t drum_ok_[2] = {0, 0};                // out[i] holds a rendered block
-static uint8_t drum_pending_ = 0, drum_in_job_ = 0; // a voice sounds this block; the job (not the first core) renders it
-static uint8_t drum_run_ = 0, drum_busy_ = 1;       // the firmware's pattern is playing; IF BUSY: 0 NONE, 1 REVERB (the reverb eases to its leanest tank while the second core is slow: 2.48; was CLOUD, Clouds' density), 2 VOICES (a drum voice drops while it is slow, and the overload guard's synth voice shed)
-static uint32_t drum_blk_job_ = 0, drum_blk_inl_ = 0;
-// What each model costs the second core, in synth voices (the 13 Nov bench, points of a core over 5.8 a Braids voice: KICK 6.1, SNARE 7.8, CYMBAL 8.0, STRUCK
-// DRUM 6.0, STRUCK BELL 6.5, FILTERED NOISE 4.9, CLOCKED NOISE 3.2, PARTICLE 4.0, TWIN PEAKS 3.6). The first core takes that many more voices while they sound
-static const float DM_COST[DM_N] = {1.05f, 1.34f, 1.38f, 1.03f, 1.12f, 0.84f, 0.55f, 0.69f, 0.62f};
-#define DRUM_MAX_SOUNDING 3     // voices sounding at once: a fourth hit takes the quietest one's place (it dies away in 8 ms)
-#define DRUM_MAX_SLOW 2         // ... while the second core is the slow one (the first core waits for its job at the join)
-#define DRUM_END 1.0e-3f        // a voice below this (-60 dB: its own T60) is done: it is not rendered any more
-static uint32_t drum_wait_avg_ = 0, drum_blk_avg_ = 0, drum_wait_now_ = 0;   // ticks, smoothed over 16 blocks: the first core's wait at the join, and the block
+// (2.53: the drum track's four voices, their bus and their costs are gone with the drum track. The two cores' balance below stays: it was written
+// beside the drums but serves the synth's voices; its counters keep their drum_ names.)
 static uint32_t drum_c1_avg_ = 0, drum_c2_avg_ = 0, drum_c1_now_ = 0, drum_job_now_ = 0;   // ticks: the first core's work before the join (voices, early work), the job's own time (second core), each smoothed over 16 blocks
+static uint32_t drum_wait_now_ = 0;   // ticks: the first core's wait at the join this block
 // 2.47: the learner (split_learn, 2.46) and the reverb's job on the second core are OFF by default: the bench of 25 Nov 2026 (q46) measured 2.42's table alone as the best arrangement on the device
 // (busier core mean 46.0 against 46.9 with the learner, 47.2 with 2.45's; the learner beat 2.42 in 3 of 77 cases and lost in 71). Build with -DRACK_LEARNER to have them on again (to bench them again).
 #ifdef RACK_LEARNER
@@ -398,10 +348,8 @@ static uint32_t lv_a1_t_ = 0, lv_a2_t_ = 0, lv_c1_ = 0, lv_c2_ = 0, lv_blk_ = 0;
 static uint32_t lv_u_ = 0, lv_rv_ = 0;   // smoothed over 16 blocks, ticks: one voice's cost on the first core, the reverb's
 static uint32_t lv_u_now_ = 0, rv_t_now_ = 0, rv_wait_now_ = 0; static uint8_t lv_a1_ = 0, rv_t_core2_ = 0;
 static int8_t drum_bias_ = 0;                       // voices the first core takes more (+) or fewer (-) than the table says, while drums sound: learnt from c1 against c2
+static uint8_t drum_cnt_ = 0;                        // blocks since the last look at the balance
 static uint8_t bal_shared_ = 0;                      // 2.43: this block's job ran on the second core (with or without drums)
-static uint8_t drum_shared_ = 0, drum_cnt_ = 0;     // this block's job ran on the second core with drums in it; blocks since the last look at the balance
-static uint8_t drum_slow_ = 0;                      // the second core was the slow one while drums sounded (the wait over 1/16 of the block): fewer voices sound
-#endif
 static int nvoices_ = 2;
 static int shrink_to_ = 0;   // fewer voices asked for while some still fade out (set_voices): the count they go to
 static int last_voice_ = 0;
@@ -758,14 +706,12 @@ struct Half24Up {     // half a block at 24 kHz in, a block at 48 kHz out: each 
 static float acc24_[2][2][BLOCK / 2];      // [core][left, right]
 static uint8_t acc24_used_[2], acc24_live_[2];   // a voice wrote into it this block; the up-sampler's tail is still ringing (one more run, with zeros, then it is clear)
 static Half24Up up24_[2][2];
-// 2.51: the drum voices that keep their sound at half the rate (the tonal models) are rendered at 24 kHz into dacc_ (4 channels: the dry and wet sums) and go up through Half24Up once
-static float dacc_[4][BLOCK / 2]; static Half24Up dup_[4]; static uint8_t dacc_live_ = 0;
 // the Braids shapes (Mutable's numbers, after list_norm) that keep their sound when rendered at half the rate, and the highest note each one is rendered at 24 kHz (0: never). The ones whose
 // frequencies all follow the note keep it; not these: VOWL (22) and VOFO (23) (fixed formants in Hz: an octave lower), the digital filters, VOSIM, TOY, GRANULAR, SAW SWARM and MORPH (level or
 // spectrum off by 1 dB or more), HARMONICS above note 60, SINE TRIANGLE above 54 (aliasing). q30_shapes.py renders every shape at 48 and at 24 kHz at a ladder of notes and compares them
 static const uint8_t VH_NOTE_MAX[47] = {76, 0, 76, 54, 0, 76, 76, 72, 72, 72, 72, 76, 76, 76, 0, 76, 0, 0, 0, 0, 0, 0, 0, 0, 60, 72, 0, 72, 0, 0, 0, 0, 0, 0, 0, 0, 0, 68, 76, 0, 70, 0, 0, 0, 0, 0, 76};   // per Braids shape: the highest note rendered at 24 kHz (0: never); where each shape's spectrum and level stay within 0.5 dB of 48 kHz
 static inline bool vh_shape_ok(int shape, float note) { return shape >= 0 && shape < 47 && note <= (float)VH_NOTE_MAX[shape]; }
-static void voices24_reset() { memset(acc24_, 0, sizeof(acc24_)); memset(acc24_used_, 0, sizeof(acc24_used_)); memset(acc24_live_, 0, sizeof(acc24_live_)); memset(up24_, 0, sizeof(up24_)); memset(dacc_, 0, sizeof(dacc_)); memset(dup_, 0, sizeof(dup_)); dacc_live_ = 0; }
+static void voices24_reset() { memset(acc24_, 0, sizeof(acc24_)); memset(acc24_used_, 0, sizeof(acc24_used_)); memset(acc24_live_, 0, sizeof(acc24_live_)); memset(up24_, 0, sizeof(up24_)); }
 static void voices24_flush(int core, float* ml, float* mr) {   // after a core's voices: its 24 kHz sum up to 48 kHz, into the 48 kHz sum
   if (!acc24_used_[core]) {
     if (!acc24_live_[core]) return;
@@ -786,13 +732,7 @@ static void voices24_flush(int core, float* ml, float* mr) {   // after a core's
 static inline float randf() { return Random::GetFloat(); }
 
 // ------------------------------------------------------------------ params
-// update 41, step 5: PUMP. The drum track's KICK (voice 0: its lane, MIDI in's kick note, the pad) strikes a curve that is 1 for a moment and falls to 0 over RELEASE:
-// SHAPE bends it ((1 - u)^k, k = 0.5 x 6^SHAPE: low holds the duck and lets go late, high recovers quickly and eases in). It is the source PUMP of the matrix
-// (always, DEPTH or not), and with DEPTH over 0 a gain of 1 - DEPTH x curve on the synth: TARGET 0 before the effects (their tails ring on), 1 after them (the
-// drums' own dry part is added after, untouched; their wet send goes through the effects and is ducked with the rest), 2 both, each taking half the
-// decibels. The gain is worked out at each block's end and slid to sample by sample; the attack is that one block (1 ms). Nothing is done while the curve rests.
-static float pump_depth_ = 0.0f, pump_rel_ = 0.2f, pump_shape_ = 0.5f, pump_c_ = 0.0f, pump_t_ = 1.0e9f, pump_g0_ = 1.0f, pump_g1_ = 1.0f;
-static uint8_t pump_tgt_ = 0, pump_hit_ = 0;
+// (2.53: the drum track and its kick PUMP are gone; SR_PUMP stays in the list so saved routes keep their numbers, and reads 0)
 static float source_value(int s, const VoiceState* v) {
   switch (s) {
     case SR_M1: case SR_M2: case SR_M3: case SR_M4: return macros_[s - SR_M1];
@@ -808,7 +748,6 @@ static float source_value(int s, const VoiceState* v) {
     case SR_MENV: return v ? v->menv : 0.0f;
     case SR_SEQ1: case SR_SEQ2: case SR_SEQ3: case SR_SEQ4: case SR_WHEEL: case SR_PRESS: return ext_cur_[s - SR_SEQ1];
     case SR_GATE1: case SR_GATE2: return ext_cur_[6 + s - SR_GATE1];
-    case SR_PUMP: return pump_c_;
     default: return 0.0f;
   }
 }
@@ -1068,9 +1007,6 @@ static void glide_step() {
   macro_update();
 }
 EXPORT void set_master(float v) { master_ = v; }
-EXPORT void pump_set(float depth, float release_s, float shape, int target) {
-  pump_depth_ = clampf(depth, 0.0f, 1.0f); pump_rel_ = clampf(release_s, 0.02f, 4.0f); pump_shape_ = clampf(shape, 0.0f, 1.0f); pump_tgt_ = (uint8_t)(target < 0 ? 0 : target > 2 ? 2 : target);
-}
 EXPORT void set_ext(int i, float v) { if (i >= 0 && i < NEXT) ext_tgt_[i] = v; }
 EXPORT void set_ext_slew(int i, float s) { if (i >= 0 && i < NEXT) ext_slew_[i] = clampf(s, 0.001f, 1.0f); }
 EXPORT void set_tune(int note, float semis) { if (note >= 0 && note < 128) tune_[note] = semis; }
@@ -1177,9 +1113,6 @@ static size_t carve(const int* eff, int nv, bool commit) {
     if (id == M_DELAY) { uint8_t* a = take(fit_dlen_ * 2); uint8_t* b = take(fit_dlen_ * 2); if (commit) { delay_l_ = (int16_t*)a; delay_r_ = (int16_t*)b; dlen_ = fit_dlen_; delay_max_ = fit_dlen_ - 128; } }
     if (id == M_CHORUS) { uint8_t* a = take(8192); uint8_t* b = take(8192); if (commit) { chorus_l_ = (int16_t*)a; chorus_r_ = (int16_t*)b; } }
   }
-#ifdef HAVE_DRUMS
-  if (commit) drum_ = nullptr;
-#endif
   if (nv > 0) {
 #ifndef RACK_NO_PLAITS
     if (eff[S_SRC] == M_PLAITS) { uint8_t* a = take(nv * sizeof(plaits::Voice)); uint8_t* b = take(nv * 16384); if (commit) { plaits_ = (plaits::Voice*)a; plaits_buf_ = (char (*)[16384])b; } }
@@ -1201,9 +1134,6 @@ static size_t carve(const int* eff, int nv, bool commit) {
 #endif
 #ifndef RACK_LITE
     if (eff[S_SRC] == M_ELEMENTS) { uint8_t* a = take(nv * sizeof(elements::Part)); uint8_t* b = take(nv * 65536); if (commit) { elements_ = (elements::Part*)a; elements_rev_ = (uint16_t (*)[32768])b; } }
-#endif
-#ifdef HAVE_DRUMS
-    { uint8_t* a = take(sizeof(DrumBus)); if (commit) drum_ = (DrumBus*)a; }   // (the drums' voices and buffers: always, so a preset's voices never depend on them)
 #endif
     if (eff[S_SHP] == M_RINGS) { int nr = RINGS_SHARED ? 1 : nv;   // shared: one Rings for all the voices
                                  uint8_t* a = take(nr * sizeof(rings::Part)); uint8_t* b = fit_rings_rev_ ? take(nr * 65536) : nullptr; if (commit) { rings_ = (rings::Part*)a; rings_rev_ = (uint16_t (*)[32768])b; } }
@@ -1229,11 +1159,7 @@ static void fm1_layout() {
   grain_filled_ = false;
 #endif
   nalloc_ = nv;
-#ifdef HAVE_DRUMS
-  drum_ok_[0] = drum_ok_[1] = 0; drum_pending_ = drum_in_job_ = 0;
-  drum_bias_ = 0; rv_want_ = arr_old_ ? 1 : 0; lv_a1_t_ = lv_a2_t_ = lv_c1_ = lv_c2_ = lv_u_ = lv_rv_ = lv_blk_ = 0; lv_prev_busy_ = lv_prev_blk_ = 0.0f; lv_last_ = 0; memset(lv_tabu_, 0, sizeof(lv_tabu_)); drum_slow_ = 0; drum_shared_ = 0; drum_cnt_ = 0; drum_c1_avg_ = drum_c2_avg_ = drum_wait_avg_ = drum_blk_avg_ = 0;
-  if (drum_) { new (drum_) DrumBus(); for (int i = 0; i < DR_N; ++i) { drum_->v[i].osc.Init(); drum_->v[i].active = 0; } }
-#endif
+  drum_bias_ = 0; rv_want_ = arr_old_ ? 1 : 0; lv_a1_t_ = lv_a2_t_ = lv_c1_ = lv_c2_ = lv_u_ = lv_rv_ = lv_blk_ = 0; lv_prev_busy_ = lv_prev_blk_ = 0.0f; lv_last_ = 0; memset(lv_tabu_, 0, sizeof(lv_tabu_)); drum_cnt_ = 0; drum_c1_avg_ = drum_c2_avg_ = 0;
   for (int i = 0; i < nv; ++i) {   // construct the module objects in place
 #ifndef RACK_NO_PLAITS
     if (eff[S_SRC] == M_PLAITS) new (&plaits_[i]) plaits::Voice();
@@ -2553,11 +2479,7 @@ RAM_FN static void rv_front(const float* l, const float* r, int pre, float lcc, 
 #endif
   }
 }
-#ifdef HAVE_DRUMS
-static inline bool reverb_eased() { return drum_run_ && drum_busy_ == 1 && drum_slow_; }   // 2.48 IF BUSY = REVERB: the drums run and the second core is slow
-#else
-static inline bool reverb_eased() { return false; }
-#endif
+static inline bool reverb_eased() { return false; }   // (2.48 IF BUSY = REVERB eased the reverb while the drums ran; 2.53: no drums)
 // the reverb's input stage with the shimmer, and its tank: RAM code. fmodf(x, 1) for x in [0.5, 1.5) is x or x - 1, exactly (no call)
 static inline __attribute__((always_inline)) float wrap1(float x) { return x >= 1.0f ? x - 1.0f : x; }
 RAM_FN static void rv_shim_k(const float* l, const float* r, int pre, float lc, float lcc, float shim, float* xl, float* xr) {
@@ -2662,93 +2584,6 @@ static void reverb_wet(int slot, const float* l, const float* r, float* wl_out, 
     shim_fb_ = (xl[BLOCK - 1] + xr[BLOCK - 1]) * 0.5f;
 #endif   // (read at the next block's start only: the last sample's)
 }
-#ifdef HAVE_DRUMS
-// render this block's drums into out[drum_w_] (the job's, or the first core's when no job is out). Idle voices (below -80 dB) are skipped.
-static void drums_render() {
-  DrumBus& d = *drum_;
-  float (*o)[BLOCK] = d.out[drum_w_];
-  memset(o, 0, sizeof(d.out[0]));
-#ifdef RACK_FM1
-  bool dused = false;
-#endif
-  for (int i = 0; i < DR_N; ++i) {
-    DrumVoice& v = d.v[i];
-    if (!v.active) continue;
-    int16_t buf[BLOCK]; uint8_t sync[BLOCK]; memset(sync, 0, sizeof(sync));
-#ifdef RACK_FM1
-    const bool hr = v.hr != 0;
-    if (hr && !dused) { memset(dacc_, 0, sizeof(dacc_)); dused = true; }
-#else
-    const bool hr = false;
-#endif
-    const int NBd = hr ? BLOCK / 2 : BLOCK;
-    const float stp = hr ? 2.0f : 1.0f;                      // a 24 kHz sample is two 48 kHz ones: the per-sample rates are doubled, the per-sample factors squared
-    const float decv = hr ? v.dec * v.dec : v.dec, offd = hr ? 0.985f * 0.985f : 0.985f, cdec = hr ? 0.9794f * 0.9794f : 0.9794f, bfdv = hr ? v.bfd * v.bfd : v.bfd;
-    float* oc0 = hr ? dacc_[0] : o[0]; float* oc1 = hr ? dacc_[1] : o[1]; float* oc2 = hr ? dacc_[2] : o[2]; float* oc3 = hr ? dacc_[3] : o[3];
-    // as MacroOscillator::RenderDigital drives the digital oscillator: its parameters, pitch and shape each call, 24 frames at most
-    for (int h = 0; h < NBd; h += 24) {
-      v.osc.set_parameters(v.p1, v.p2);
-      v.osc.set_pitch(hr ? v.pitch2 : v.pitch);
-      v.osc.set_shape((braids::DigitalOscillatorShape)v.shape);
-      v.osc.Render(sync + h, buf + h, NBd - h < 24 ? NBd - h : 24);
-    }
-    float e = v.env, off = v.off, x = v.last;
-    float bph = v.bph, bfx = v.bfx, cph = v.cph, cenv = v.cenv, hp = v.hp, r1 = v.r1, r2 = v.r2, olp = v.olp;
-    uint32_t rng = v.rng;
-    for (int n = 0; n < NBd; ++n) {
-      float ex = 0.0f, os = buf[n] * (1.0f / 32768.0f);
-      if (v.bg > 0.0f) {      // KICK: the sine body (pitch falling to its note) and the click
-        bph += (v.bf + bfx) * stp; bfx *= bfdv; if (bph >= 1.0f) bph -= 1.0f;
-        ex = drum_sin(bph) * v.bg;
-        if (cenv > 1.0e-3f) { cph += 0.0458f * stp; if (cph >= 1.0f) cph -= 1.0f; ex += drum_sin(cph) * cenv * v.cg; cenv *= cdec; }
-        ex *= e;
-      } else if (v.sg > 0.0f) {   // HATS: noise high-passed at about 6 kHz, a short ring at 9.4 kHz, four metallic partials (5.3 7.1 8.6 10.9 kHz)
-        rng = rng * 1664525u + 1013904223u;
-        float nz = (float)(int32_t)rng * (1.0f / 2147483648.0f);
-        hp += 0.45f * (nz - hp);
-        float h = nz - hp;
-        float ring = 1.5f * nz + 0.64f * r1 - 0.9216f * r2;   // a 2-pole resonator (r 0.96, 9.4 kHz)
-        r2 = r1; r1 = ring;
-        float m = 0.0f;
-        for (int k = 0; k < 4; ++k) { v.sph[k] += (k == 0 ? 0.1104f : k == 1 ? 0.1479f : k == 2 ? 0.1792f : 0.2271f); if (v.sph[k] >= 1.0f) v.sph[k] -= 1.0f; m += drum_sin(v.sph[k]); }
-        olp += 0.3f * (os - olp); os -= 0.85f * olp;   // the oscillator's own low half is taken out: the hat is its top
-        ex = (0.55f * h + 0.02f * ring + 0.10f * m) * v.sg * e;
-      }
-      x = os * e + off + ex;   // (off: the step a hit on a sounding voice left, falling away in about 1.5 ms: no click)
-      e *= decv; off *= offd;
-      oc0[n] += x * v.gl; oc1[n] += x * v.gr; oc2[n] += x * v.wl; oc3[n] += x * v.wr;
-    }
-    if (off > -1.0e-6f && off < 1.0e-6f) off = 0.0f;
-    v.env = e; v.off = off; v.last = x; v.bph = bph; v.bfx = bfx; v.cph = cph; v.cenv = cenv; v.hp = hp; v.r1 = r1; v.r2 = r2; v.olp = olp; v.rng = rng;
-    if (e < DRUM_END && off == 0.0f) v.active = 0;
-  }
-#ifdef RACK_FM1
-  if (dused || dacc_live_) {   // the 24 kHz voices up to 48 kHz, into the buses (a last run with zeros while the up-sampler's tail rings)
-    if (!dused) memset(dacc_, 0, sizeof(dacc_));
-    for (int c = 0; c < 4; ++c) { float tt[BLOCK]; dup_[c].run(dacc_[c], tt); for (int n = 0; n < BLOCK; ++n) o[c][n] += tt[n]; }
-    dacc_live_ = dused;
-  }
-#endif
-  // the drum bus' ceiling: transparent to 0.6 of full scale, then a soft knee that never reaches 1 (the master's own limiter comes after the effects)
-  for (int c = 0; c < 4; ++c)
-    for (int n = 0; n < BLOCK; ++n) {
-      float a = o[c][n] < 0.0f ? -o[c][n] : o[c][n];
-      if (a > 0.6f) { float t = (a - 0.6f) * 2.5f; a = 0.6f + 0.4f * t / (1.0f + t); o[c][n] = o[c][n] < 0.0f ? -a : a; }
-    }
-  drum_ok_[drum_w_] = 1;
-}
-static bool drums_any() {
-  if (!drum_) return false;
-  for (int i = 0; i < DR_N; ++i) if (drum_->v[i].active) return true;
-  return false;
-}
-// the second core's drum work this block, in synth voices (the sum of the sounding voices' models): what the voices' split gives the first core more of
-static float drums_load() {
-  float w = 0.0f;
-  for (int i = 0; i < DR_N; ++i) if (drum_->v[i].active) w += DM_COST[drum_->v[i].model];
-  return w;
-}
-#endif
 #ifdef RACK_FM1
 static int rv_job_slot_ = -1;
 static void rv_job(uint32_t) {
@@ -2945,16 +2780,11 @@ static void par_job(uint32_t) {
   memset(par_l_, 0, sizeof(par_l_)); memset(par_r_, 0, sizeof(par_r_));
   for (int i = par_from_; i < nvoices_; ++i) render_voice(i, par_l_, par_r_, 1);
   voices24_flush(1, par_l_, par_r_);   // 2.51: the voices rendered at 24 kHz, up to 48 kHz and into this core's sum
-#ifdef HAVE_DRUMS
-  if (drum_in_job_) { drums_render(); ++drum_blk_job_; }   // FM1 Phase 2 step 1
-#endif
   if (ticks_) { drum_job_now_ = ticks_() - t0; st_job_ += drum_job_now_; }
 }
 static void early_work();
 static void render_voices() {
-#ifdef HAVE_DRUMS
   bal_shared_ = 0;
-#endif
   // the second core takes voices par_from_ up; the first runs Rings and the reverb a block behind (early_work), then
   // its own voices. With one core the same work runs in the same order (the modules share one random number
   // generator, so one order keeps one sound)
@@ -2967,24 +2797,13 @@ static void render_voices() {
   // 2.46: the table counts the reverb as the first core's early work wherever it runs (2.42's split, and the one core's sum order of 2.45): where the reverb really runs
   // is the learner's (rv_want_), and so is the rest: a voice's worth up or down from this table, from what each core measured
   if (rv_early_ >= 0 && (!rv_post_ || !arr_old_)) early += 1.4f;
-#ifdef HAVE_DRUMS
-  if (drum_pending_) early -= drums_load();   // the drums are the second core's: each sounding one counts as the voices its model costs (DM_COST), so the first core takes that many more
-#endif
   int first = (int)floorf((nvoices_ - early) * 0.5f + 0.5f);
-#ifdef HAVE_DRUMS
   first += drum_bias_;   // 2.43: always (the learnt split), not only with drums
-  if (!drum_pending_ && nvoices_ >= 2 && first >= nvoices_) first = nvoices_ - 1;   // the second core keeps a voice: it is what the split learns from
-#endif
+  if (nvoices_ >= 2 && first >= nvoices_) first = nvoices_ - 1;   // the second core keeps a voice: it is what the split learns from
   par_from_ = first < 0 ? 0 : first > nvoices_ ? nvoices_ : first;
-#ifdef HAVE_DRUMS
-  drum_in_job_ = drum_pending_;
   uint32_t t_fork = ticks_ ? ticks_() : 0;
-  bool shared = par_run_ && (par_from_ < nvoices_ || drum_pending_) && par_run_(par_job, 0);
-  drum_shared_ = shared && drum_pending_ ? 1 : 0;
-  bal_shared_ = shared ? 1 : 0;
-#else
   bool shared = par_run_ && par_from_ < nvoices_ && par_run_(par_job, 0);
-#endif
+  bal_shared_ = shared ? 1 : 0;
   early_work();
   uint32_t tv0 = ticks_ ? ticks_() : 0;
   for (int i = 0; i < par_from_; ++i) render_voice(i, blk_l_, blk_r_);
@@ -2992,9 +2811,7 @@ static void render_voices() {
   if (ticks_) { lv_u_now_ = ticks_() - tv0; int a = 0; for (int i = 0; i < par_from_; ++i) a += (vs_[i].active || vs_[i].stage) ? 1 : 0; lv_a1_ = (uint8_t)a; }   // 2.46: what the first core's own voices took
   if (shared) {
     uint32_t t0 = ticks_ ? ticks_() : 0;
-#ifdef HAVE_DRUMS
     drum_c1_now_ = t0 - t_fork;
-#endif
     int rc = par_wait_();
     if (ticks_) { drum_wait_now_ = ticks_() - t0; st_wait_ += drum_wait_now_; }
     if (rc == 0) ++par_blocks_; else par_job(0);
@@ -3054,7 +2871,6 @@ static void early_work() {
 }
 #endif
 static void process_block_();
-#ifdef HAVE_DRUMS
 // the drums' guard: with drums sounding, the first core's wait at the join (smoothed over 16 blocks) over 1/16 of the block (smoothed likewise) says the second
 // core, which carries them, is the slow one: the drums then sound 2 voices at most (DRUM_MAX_SLOW) until the wait is under 1/32. It never waits longer than it has to:
 // the extra work is shed at the hits, 8 ms fades, and the first core is not asked to wait for what it can do without.
@@ -3125,46 +2941,8 @@ static void split_learn(uint32_t blk_ticks) {
   if (act == 1) --drum_bias_; else if (act == 2) ++drum_bias_; else if (act == 3) rv_want_ = 1; else if (act == 4) rv_want_ = 0;
   if (act) { lv_last_ = (int8_t)act; lv_prev_busy_ = busy; lv_prev_blk_ = blk; }
 }
-static void drum_account(uint32_t blk_ticks, bool had_drums) {
-  drum_shared_ = drum_shared_ && had_drums;
-  if (!had_drums) { drum_slow_ = 0; drum_wait_avg_ = drum_blk_avg_ = 0; return; }
-  uint32_t w = drum_wait_now_;
-  drum_wait_avg_ = (uint32_t)((int32_t)drum_wait_avg_ + ((int32_t)w - (int32_t)drum_wait_avg_) / 16);
-  drum_blk_avg_ = (uint32_t)((int32_t)drum_blk_avg_ + ((int32_t)blk_ticks - (int32_t)drum_blk_avg_) / 16);
-  if (drum_busy_ == 0) { drum_slow_ = 0; return; }
-  if (!drum_slow_ && drum_wait_avg_ * 16u > drum_blk_avg_) drum_slow_ = 1;
-  else if (drum_slow_ && drum_wait_avg_ * 32u < drum_blk_avg_) drum_slow_ = 0;
-  if (drum_slow_ && drum_busy_ == 2)   // the third voice goes at once, not at the next hit
-    for (int k = 0, n = 0; k < DR_N; ++k) {
-      DrumVoice& u = drum_->v[k];
-      if (!u.active || u.fading) continue;
-      if (++n > DRUM_MAX_SLOW) { u.dec = expf(-6.9077553f / (0.008f * SR)); u.fading = 1; }
-    }
-}
-#endif
-static void pump_step() {
-  if (pump_hit_) { pump_hit_ = 0; pump_t_ = 0.0f; }
-  pump_g0_ = pump_g1_;
-  if (pump_t_ < pump_rel_) {
-    pump_t_ += BLOCK / SR;
-    float u = pump_t_ / pump_rel_;
-    if (u >= 1.0f) { pump_c_ = 0.0f; pump_t_ = 1.0e9f; }
-    else pump_c_ = powf(1.0f - u, 0.5f * powf(6.0f, pump_shape_));
-  } else { pump_c_ = 0.0f; pump_t_ = 1.0e9f; }   // (a RELEASE shortened past the curve's place ends it: lengthening it again does not bring it back)
-  pump_g1_ = 1.0f - pump_depth_ * pump_c_;
-}
-static inline void pump_apply(bool post) {
-  if (pump_depth_ <= 0.0f || (pump_g0_ == 1.0f && pump_g1_ == 1.0f)) return;
-  if (pump_tgt_ == (post ? 0 : 1)) return;   // 0: before the effects only, 1: after only, 2: both (each the square root)
-  float a = pump_g0_, b = pump_g1_;
-  if (pump_tgt_ == 2) { a = sqrtf(a); b = sqrtf(b); }
-  float g = a, d = (b - a) * (1.0f / BLOCK);
-  for (int n = 0; n < BLOCK; ++n) { blk_l_[n] *= g; blk_r_[n] *= g; g += d; }
-}
 static void process_block() {
-#ifdef HAVE_DRUMS
   drum_wait_now_ = 0;
-#endif
   rv_wait_now_ = 0; rv_t_now_ = 0; rv_out_was_ = 0;
   process_block_();
 }
@@ -3181,7 +2959,6 @@ static void process_block_() {
     if (done) { nvoices_ = shrink_to_; shrink_to_ = 0; }
   }
   memset(blk_l_, 0, sizeof(blk_l_)); memset(blk_r_, 0, sizeof(blk_r_));
-  pump_step();
 #ifdef RACK_FM1
   if (mod_id_[S_SHP] == M_RINGS) { memset(rings_in_, 0, sizeof(rings_in_)); rings_dry_g_ = 1.0f - P(S_SHP, 6, 0); }
   for (int k = 0; k < 2; ++k)   // an effect switched on again: its buffers cleared (set_fx_bypass)
@@ -3191,16 +2968,8 @@ static void process_block_() {
     }
   rv_early_ = (mod_id_[S_FX1] == M_REVERB) != (mod_id_[S_FX2] == M_REVERB) ? (mod_id_[S_FX1] == M_REVERB ? S_FX1 : S_FX2) : -1;
   if (rv_early_ >= 0 && fx_off_[rv_early_ - S_FX1]) rv_early_ = -1;   // switched off: not run a block behind either
-#ifdef HAVE_DRUMS
-  drum_r_ = drum_w_; drum_w_ ^= 1; drum_ok_[drum_w_] = 0;       // the block before's drums are read now, this block's are written (by a job, or the first core)
-  drum_pending_ = drum_ && drums_any() ? 1 : 0; drum_in_job_ = 0;
-#endif
   rv_post_ = 0;
   render_voices();
-  pump_apply(false);
-#ifdef HAVE_DRUMS
-  if (drum_ok_[drum_r_]) { const float* wl = drum_->out[drum_r_][2]; const float* wr = drum_->out[drum_r_][3]; for (int n = 0; n < BLOCK; ++n) { blk_l_[n] += wl[n]; blk_r_[n] += wr[n]; } }   // the drums' wet part, into the effects
-#endif
   if (mod_id_[S_SHP] == M_RINGS) {   // this block's excitation and strums, for Rings next block
     for (int n = 0; n < BLOCK; ++n) rings_ex_[n] = rings_in_[0][n] + rings_in_[1][n];
     for (int c = 0; c < 2; ++c) { for (int k = 0; k < rings_nqn_[c] && rings_qn_ < 8; ++k) rings_q_[rings_qn_++] = rings_nq_[c][k]; rings_nqn_[c] = 0; }
@@ -3209,14 +2978,9 @@ static void process_block_() {
   }
 #else
   for (int i = 0; i < nvoices_; ++i) render_voice(i, blk_l_, blk_r_);
-  pump_apply(false);
 #endif
   run_fx(S_FX1, blk_l_, blk_r_);
   run_fx(S_FX2, blk_l_, blk_r_);
-  pump_apply(true);
-#ifdef HAVE_DRUMS
-  if (drum_ok_[drum_r_]) { const float* dl = drum_->out[drum_r_][0]; const float* dr = drum_->out[drum_r_][1]; for (int n = 0; n < BLOCK; ++n) { blk_l_[n] += dl[n]; blk_r_[n] += dr[n]; } }   // ... and the dry part, after them
-#endif
   run_master(blk_l_, blk_r_, master_ * 0.9f);   // (the master gain and the soft clip are inside it, 2.36)
 #ifdef RACK_FM1
   rv_join();
@@ -3276,154 +3040,4 @@ EXPORT float* monitor(int slot) {
 }
 EXPORT float voice_env(int i) { return vs_[i].env; }
 
-// ------------------------------------------------------------------ drums: the C interface (rack.h)
-// A hit: voice 0-3, model (DM_*: KICK, SNARE, CYMBAL, STRUCK DRUM, STRUCK BELL, FILTERED NOISE, CLOCKED NOISE, PARTICLE NOISE, TWIN PEAKS), the
-// note (MIDI number, as a synth voice's), the model's two parameters (0..1), DECAY (seconds to fall 60 dB), LEVEL (the velocity in it), PAN
-// (-1..1) and SEND (0..1: how much goes through the effects). A hit on a sounding voice cuts its tail (the voice is mono). Without drums in the build
-// (or with no room in the arena) these do nothing.
-EXPORT void drum_hit(int voice, int model, float note, float p1, float p2, float decay, float level, float pan, float send) {
-#ifdef HAVE_DRUMS
-  if (!drum_ || voice < 0 || voice >= DR_N || model < 0 || model >= DM_N) return;
-  DrumVoice& v = drum_->v[voice];
-  {   // at most DRUM_MAX_SOUNDING voices at once (2 while the second core is slow): a hit on a voice not sounding, with the limit reached, takes the quietest one's place
-    int n = 0, q = -1; float qe = 1.0e9f;
-    for (int i = 0; i < DR_N; ++i) {
-      const DrumVoice& u = drum_->v[i];
-      if (i == voice || !u.active || u.fading) continue;
-      ++n;
-      if (u.env < qe) { qe = u.env; q = i; }
-    }
-    if (n >= (drum_slow_ && drum_busy_ == 2 ? DRUM_MAX_SLOW : DRUM_MAX_SOUNDING) && q >= 0) { drum_->v[q].dec = expf(-6.9077553f / (0.008f * SR)); drum_->v[q].fading = 1; }
-  }
-  if (voice == 0) pump_hit_ = 1;                    // the kick: the pump's curve (update 41 step 5)
-  if (v.active) v.off = v.last;                     // a hit on a sounding voice (the voice is mono): its last sample carries on and falls away, not a step
-  else v.off = 0.0f;
-  v.model = (uint8_t)model; v.fading = 0;
-  v.shape = (uint8_t)DM_SHAPE[model];
-  v.pitch = (int16_t)clampf((note + 12.0f) * 128.0f, 0.0f, 16383.0f);   // as the synth's Braids voice: tuned for 96 kHz, asked an octave up
-  v.pitch2 = (int16_t)clampf((note + 24.0f) * 128.0f, 0.0f, 16383.0f);
-  v.hr = 0;
-  v.p1 = (int16_t)(clampf(p1, 0.0f, 1.0f) * 32767.0f); v.p2 = (int16_t)(clampf(p2, 0.0f, 1.0f) * 32767.0f);
-  decay = clampf(decay, 0.02f, 4.0f);
-  v.bg = v.cg = v.sg = 0.0f;
-  if (model == DM_KICK) {   // the body: sine from 3x its note down to the note in 18 + 40 x DECAY ms (20-75), a 2.2 kHz click of 1 ms
-    const float fe = 440.0f * exp2f((clampf(note, 12.0f, 96.0f) - 69.0f) * (1.0f / 12.0f)) * (1.0f / SR);
-    const float tau = clampf(0.018f + 0.040f * decay, 0.020f, 0.075f);
-    v.bph = v.cph = 0.0f; v.bf = fe; v.bfx = 2.0f * fe; v.bfd = expf(-1.0f / (tau * SR));
-    v.bg = 0.25f + 0.6f * clampf(p1, 0.0f, 1.0f); v.cenv = 1.0f; v.cg = 0.10f + 0.20f * clampf(p2, 0.0f, 1.0f);
-  } else if (voice == 2) {  // the hat voice: its second knob is also the sizzle
-    v.sg = 0.15f + 0.85f * clampf(p2, 0.0f, 1.0f); v.hp = v.r1 = v.r2 = v.olp = 0.0f; v.rng = 0x2545F491u;
-    for (int k = 0; k < 4; ++k) v.sph[k] = 0.25f * (float)k;
-  }
-  v.dec = expf(-6.9077553f / (decay * SR));
-  v.env = 1.0f;
-#ifdef RACK_FM1
-  // the tonal models only: a noise at half the rate puts the same power in half the band (+3 dB below 12 kHz), so SNARE, the noises and the CYMBAL stay at 48 kHz
-  v.hr = (Q_ON(QB_VHALF) && v.sg == 0.0f && (model == DM_KICK || model == DM_STRUCK_DRUM || model == DM_STRUCK_BELL) && note + 24.0f <= 100.0f) ? 1 : 0;
-#endif
-  level = clampf(level, 0.0f, 2.0f); send = clampf(send, 0.0f, 1.0f); pan = clampf(pan, -1.0f, 1.0f);
-  const float pl = pan > 0.0f ? 1.0f - pan : 1.0f, pr = pan < 0.0f ? 1.0f + pan : 1.0f;
-  v.gl = level * (1.0f - send) * pl; v.gr = level * (1.0f - send) * pr; v.wl = level * send * pl; v.wr = level * send * pr;
-  v.osc.set_shape((braids::DigitalOscillatorShape)v.shape);
-  v.osc.Strike();
-  v.active = 1;
-#else
-  (void)voice; (void)model; (void)note; (void)p1; (void)p2; (void)decay; (void)level; (void)pan; (void)send;
-#endif
-}
-// the firmware's pattern is playing (1) or not (0)
-EXPORT void drum_run(int on) {
-#ifdef HAVE_DRUMS
-  drum_run_ = on != 0;
-#else
-  (void)on;
-#endif
-}
-// IF BUSY: 0 NONE, 1 REVERB (the reverb's tank at its leanest while the drums run and the second core is slow: reverb_wet), 2 VOICES (a drum voice drops while it is slow: drum_account; and the overload guard's own shedding)
-EXPORT void drum_busy(int mode) {
-#ifdef HAVE_DRUMS
-  drum_busy_ = (uint8_t)(mode < 0 ? 0 : mode > 2 ? 2 : mode);
-#else
-  (void)mode;
-#endif
-}
-// a CHOKE: the voice dies away in about 8 ms (not cut dead: that clicks); the next hit on it starts afresh. A voice not sounding is left alone.
-EXPORT void drum_cut(int voice) {
-#ifdef HAVE_DRUMS
-  if (!drum_ || voice < 0 || voice >= DR_N) return;
-  drum_->v[voice].dec = expf(-6.9077553f / (0.008f * SR));
-  drum_->v[voice].fading = 1;
-#else
-  (void)voice;
-#endif
-}
-// all the drum voices silent at once
-EXPORT void drum_off() {
-#ifdef HAVE_DRUMS
-  if (drum_) for (int i = 0; i < DR_N; ++i) drum_->v[i].active = 0;
-#endif
-}
-// 0 voices sounding, 1 bytes the drums take of the arena (0: not built in), 2 1 while IF BUSY has a drum voice dropped (VOICES) or the reverb eased (REVERB), 3 blocks rendered in a job, 4 blocks rendered
-// by the first core, 5 1 when the drums have room in the arena
-EXPORT int drum_status(int what) {
-#ifdef HAVE_DRUMS
-  switch (what) {
-    case 0: { int n = 0; if (drum_) for (int i = 0; i < DR_N; ++i) n += drum_->v[i].active ? 1 : 0; return n; }
-    case 1: return (int)sizeof(DrumBus);
-    case 2: return drum_run_ && drum_busy_ != 0 && drum_slow_ ? 1 : 0;
-    case 3: return (int)drum_blk_job_;
-    case 4: return (int)drum_blk_inl_;
-    case 5: return drum_ ? 1 : 0;
-  }
-#else
-  (void)what;
-#endif
-  return 0;
-}
-#if defined(HAVE_DRUMS) && defined(RACK_HOST_CHECKS)
-// rack_host's check 12: the same inputs through the stock braids::MacroOscillator and through the drum copy, sample for sample. Per model, `blocks` engine
-// blocks: pitch and the two parameters change every five blocks (from a fixed generator), a strike every 37. Returns the number of samples that differ
-// (0 = bit-identical); drum_sizes(3) is the loudest sample of the stock output (so that silence cannot pass).
-static int drum_id_peak_ = 0;
-EXPORT int drum_identity(int model, int blocks, uint32_t seed) {
-  static braids::MacroOscillator stock; static braids_drum::DrumOscillator drum;
-  static int16_t A[800 * 48], B[800 * 48];
-  if (model < 0 || model >= DM_N || blocks > 800) return -1;
-  const int macro = DM_SHAPE[model] + braids::MACRO_OSC_SHAPE_TRIPLE_RING_MOD;
-  for (int pass = 0; pass < 2; ++pass) {
-    Random::Seed(seed);
-    memset((void*)&stock, 0, sizeof(stock)); memset((void*)&drum, 0, sizeof(drum));
-    uint32_t g = seed * 2654435761u + 12345u; int16_t pitch = 60 * 128, p1 = 16000, p2 = 16000;
-    if (pass == 0) stock.Init(); else drum.Init();
-    int16_t* out = pass == 0 ? A : B;
-    for (int b = 0; b < blocks; ++b) {
-      if (b % 5 == 0) {
-        g = g * 1664525u + 1013904223u; pitch = (int16_t)((24 + (g >> 24) % 60 + 12) * 128);
-        g = g * 1664525u + 1013904223u; p1 = (int16_t)((g >> 8) & 0x7FFF);
-        g = g * 1664525u + 1013904223u; p2 = (int16_t)((g >> 8) & 0x7FFF);
-      }
-      uint8_t sync[24]; memset(sync, 0, sizeof(sync));
-      for (int h = 0; h < 48; h += 24) {
-        if (pass == 0) {
-          stock.set_shape((braids::MacroOscillatorShape)macro); stock.set_pitch(pitch); stock.set_parameters(p1, p2);
-          if (b % 37 == 0 && h == 0) stock.Strike();
-          stock.Render(sync, out + b * 48 + h, 24);
-        } else {
-          drum.set_parameters(p1, p2); drum.set_pitch(pitch); drum.set_shape((braids::DigitalOscillatorShape)DM_SHAPE[model]);
-          if (b % 37 == 0 && h == 0) drum.Strike();
-          drum.Render(sync, out + b * 48 + h, 24);
-        }
-      }
-    }
-  }
-  int bad = 0, pk = 0;
-  for (int i = 0; i < blocks * 48; ++i) { bad += A[i] != B[i]; int a = A[i] < 0 ? -A[i] : A[i]; if (a > pk) pk = a; }
-  drum_id_peak_ = pk;
-  return bad;
-}
-EXPORT int drum_sizes(int what) {
-  switch (what) { case 0: return (int)sizeof(braids_drum::DrumOscillator); case 1: return (int)sizeof(braids::MacroOscillator); case 2: return (int)sizeof(DrumBus); case 3: return drum_id_peak_; }
-  return 0;
-}
-#endif
 EXPORT float mod_value(int i) { return mod_out_[i]; }

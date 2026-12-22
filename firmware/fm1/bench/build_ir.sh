@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 python3 make_modsum_cases.py --all >/dev/null
 OUT="${OUT:-build/host}"
 ARENA=$(sed -n 's/.*-DRACK_ARENA_KB=\([0-9]*\).*/\1/p' fm1.toml)
-CLF="-DRACK_CLOUDS_32K -DRACK_CLOUDS_MAX_GRAINS=24 -DRACK_CLOUDS_SKIP_REVERB -DRACK_FX_CORE2 -DRACK_DRUMS -DRACK_HOST_CHECKS"
+CLF="-DRACK_CLOUDS_32K -DRACK_CLOUDS_MAX_GRAINS=24 -DRACK_CLOUDS_SKIP_REVERB -DRACK_FX_CORE2 -DRACK_HOST_CHECKS"
 ${CC:-cc} $CLF -DBENCH_IR -DBENCH_MSALL -O2 -ffp-contract=off -std=gnu99 -w -c bench_host.c -o $OUT/bench_ir.oi
 ls $OUT/*.o | grep -v "/bench_host.o" | xargs ${CXX:-c++} -o $OUT/bench_ir $OUT/bench_ir.oi -lm
 echo "built $OUT/bench_ir"

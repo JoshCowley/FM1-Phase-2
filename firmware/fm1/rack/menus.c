@@ -31,7 +31,6 @@ enum { PG_HOME, PG_RACK, PG_SRC, PG_SHP, PG_MODA, PG_MODB, PG_FX1, PG_FX2, PG_AM
        PG_ARP, PG_OSC, PG_SEQ, PG_MSEQ, PG_FLT, PG_JAM };
 static int is_seq_page(int pg);               /* the sequencer's pages (seqpages.c) */
 static void seq_encoders(void);
-static void drum_edit_btn(void);              /* the DRUM page's (drumpages.c) */
 static void seq_delete(void);
 static int sp_lasso_off(void);
 static int32_t cv_text_acc(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c);
@@ -76,7 +75,7 @@ static const uint8_t FX_CH[] = {31, 32, 33, 0};
 static const char *const SRC_NAMES[] = {"-", "M1", "M2", "M3", "M4", "VELO", "KEY TRK", "RANDOM", "AMP ENV", "A OUT 1",
                                         "A OUT 2", "B OUT 1", "B OUT 2", "LFO 1", "LFO 2", "LFO 3", "MOD ENV", "SEQ 1",
                                         "SEQ 2", "SEQ 3", "SEQ 4", "WHEEL", "PRESS", "GATE 1", "GATE 2", "PUMP"};
-#define NSRC_UI 26                            /* (21 Nov 2026: + GATE 1 and GATE 2, the GATE PATTERN's lanes; WHEEL and PRESS are not offered) */
+#define NSRC_UI 25                            /* (21 Nov 2026: + GATE 1 and GATE 2, the GATE PATTERN's lanes; WHEEL and PRESS are not offered; 2.53: PUMP, the drum kick's curve, gone with the drums) */
 
 static const ui_mod_t *ui_mod(int id)
 {
@@ -175,7 +174,7 @@ static uint16_t page_colour(int pg)
     if (pg == PG_JAM) return K_C_JAM;
     if (is_fixed(pg)) return fixed_colour(pg);
     if (pg == PG_OSC) return K_OSC;
-    if (pg == PG_SEQ) return mn.sub >= 6 ? K_C_DRUMS : K_SEQC;   /* (6: SQP_DRUM, the drum pages) */
+    if (pg == PG_SEQ) return K_SEQC;
     if (pg == PG_MSEQ) return K_C_MSEQ;
     if (pg == PG_FLT) return K_C_FILTER;
     if (pg == PG_MATRIX) return K_C_KNOB;
@@ -431,7 +430,6 @@ static uint16_t src_colour(int s)             /* the colour a modulation source 
     if (s >= 9 && s <= 12) return MC_MOD;      /* MOD A and B's outputs: orange */
     if (s >= 13 && s <= 15) return MC_LFO;    /* the LFOs: violet */
     if (s >= 17 && s <= 20) return MC_MSEQ;    /* MSEQ's lanes: pink */
-    if (s == 25) return K_C_DRUMS;             /* PUMP, the kick's curve: the drums' colour (update 41, step 5) */
     if (s >= 23) return K_GOLD;                /* the GATE PATTERN's lanes: gold */
     return K_DIM;
 }
@@ -712,7 +710,6 @@ static void page_well(int pg)
 static uint16_t gauge_col(int i)
 {
     if (is_gate_sub(mn.page)) return K_C_GATE;
-    if (mn.page == PG_SEQ && mn.sub >= 6) return K_C_DRUMS;
     return KNOB_C[i];
 }
 static void gauge(int i, const ui_param_t *p, float v, float live, uint16_t mc)
@@ -1987,8 +1984,6 @@ static int menu_input(uint32_t press, uint32_t btn)
         if (!mn.edit_long) {
             if (mn.page == PG_SEQ && mn.sub == 0)   /* (NOTES) */
                 seq_delete();                 /* the sequencer's NOTES: EDIT deletes the note picked, or the lasso */
-            else if (mn.page == PG_SEQ && mn.sub == 6)   /* (DRUM: the step on / off) */
-                drum_edit_btn();
             else
                 page_button(SRC_CYC, 2);
         }
