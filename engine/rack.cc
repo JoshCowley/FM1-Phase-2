@@ -2328,6 +2328,25 @@ static bool lim_fast_ = true;
 EXPORT void set_lim_fast(int on) { lim_fast_ = on != 0; lim_qh_ = lim_qt_ = 0; memset(lim_sfx_, 0, sizeof(lim_sfx_)); }
 #endif
 static_assert(BLOCK % LW == 0, "the limiter's look-ahead window divides the block");
+// 2.53 / 1.67 MONO BASS: the side (L - R) high-passed at 120 Hz (2nd-order Butterworth), the mid untouched. The low end is the same in both
+// channels, so nothing cancels on the FM-1's own speaker or a mono PA, and wide presets keep their width above it. Off with -DRACK_NO_MONOBASS.
+#ifndef RACK_NO_MONOBASS
+static float mb_b0_ = 1.0f, mb_b1_ = 0.0f, mb_b2_ = 0.0f, mb_a1_ = 0.0f, mb_a2_ = 0.0f, mb_z1_ = 0.0f, mb_z2_ = 0.0f;
+static void monobass_design() {
+  const float w = 2.0f * 3.14159265f * 120.0f / SR, cw = cosf(w), al = sinf(w) * 0.70710678f, a0 = 1.0f + al;
+  mb_b0_ = (1.0f + cw) * 0.5f / a0; mb_b1_ = -(1.0f + cw) / a0; mb_b2_ = mb_b0_; mb_a1_ = -2.0f * cw / a0; mb_a2_ = (1.0f - al) / a0;
+}
+RAM_FN static void monobass_k(float* l, float* r) {
+  float z1 = mb_z1_, z2 = mb_z2_;
+  for (int n = 0; n < BLOCK; ++n) {
+    const float m = (l[n] + r[n]) * 0.5f, s = (l[n] - r[n]) * 0.5f;
+    const float y = mb_b0_ * s + z1;
+    z1 = mb_b1_ * s - mb_a1_ * y + z2; z2 = mb_b2_ * s - mb_a2_ * y;
+    l[n] = m + y; r[n] = m - y;
+  }
+  mb_z1_ = (z1 > -1.0e-15f && z1 < 1.0e-15f) ? 0.0f : z1; mb_z2_ = (z2 > -1.0e-15f && z2 < 1.0e-15f) ? 0.0f : z2;
+}
+#endif
 // a new patch (init): nothing of the old one's sound left in the master's filters, compressor and limiter
 static void master_reset() {
   for (int c = 0; c < 2; ++c) for (int b = 0; b < 3; ++b) eq_[c][b].z1 = eq_[c][b].z2 = 0.0f;
@@ -2337,6 +2356,9 @@ static void master_reset() {
   lim_qh_ = lim_qt_ = 0;
 #endif
   comp_env_ = 0.0f; comp_g_ = 0.0f;
+#ifndef RACK_NO_MONOBASS
+  mb_z1_ = mb_z2_ = 0.0f; if (mb_a1_ == 0.0f) monobass_design();
+#endif
 }
 EXPORT void set_master_fx(float low, float mid, float high, float comp) { eq_db_[0] = low; eq_db_[1] = mid; eq_db_[2] = high; comp_amt_ = comp; }
 // the master's per-sample loops: RAM code
@@ -2437,6 +2459,9 @@ static void run_master(float* l0, float* r0, float mg) {
       lim_w_ = (lim_w_ + 1) & 63;
     }
   } else
+#endif
+#ifndef RACK_NO_MONOBASS
+  RAM_CALL(monobass_k)(l0, r0);
 #endif
   RAM_CALL(lim_k)(l0, r0, gm);
   lim_gr_db_ = -20.0f * log10f(lim_gain_ + 1e-6f);
