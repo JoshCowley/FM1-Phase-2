@@ -195,6 +195,9 @@ def bank45(pool):
         for q in out[1:]:
             if q["name"] in L:
                 q["amp"]["LEVEL"] = L[q["name"]]
+    from bank50 import knob_fit, KNOBFIT, KNOBFIT_ON
+    fit = json.loads(KNOBFIT.read_text()) if KNOBFIT_ON and KNOBFIT.exists() else {}   # (round 6: the knob fit, after the loudness fit)
+    out[1:] = [knob_fit(q, fit) for q in out[1:]]
     all_checks(out[1:])
     names = [q["name"] for q in out]
     if len(set(names)) != len(names):

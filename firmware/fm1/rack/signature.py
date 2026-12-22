@@ -113,11 +113,11 @@ def signature():
 
     # 9. HALO LEAD: a gliding mono lead; Tides, struck by each note, fades a vibrato in after the attack (the vibrato waits; TIDE+ is 0 at the note)
     a(P("HALO LEAD", "LEAD", {"SRC": "BRAIDS", "SHP": "FILTER", "MODA": "TIDES", "FX1": "DELAY", "FX2": "REVERB"},
-        {"SRC": BR("CSAW", 0.4, 0.35, 0.03), "SHP": FL("LP", 0.5, 0.25, 0.25, 0.25, 0.6, 0.3, "OWN", 0.0, 0.3, 0.6, 0.3),
+        {"SRC": BR("CSAW", 0.475, 0.35, 0.03), "SHP": FL("LP", 0.02, 0.25, 0.25, 0.25, 0.6, 0.3, "OWN", 0.0, 0.3, 0.6, 0.3),
          "MODA": TD("AR", 0.0, 0.5, 0.6, 0.5, "MID"),   # (round 5: AR, rising while the key is held, as round 4's LEAD rule)
          "FX1": DLY("1/4", 0.35, 0.2, "PING", DUCK=0.55, WIDTH=0.8), "FX2": REV("HALL", 0.75, 0.2, 0.45, PRE=0.3, **{"LO CUT": 0.45})},
         {"ATTACK": 0.02, "DECAY": 0.5, "SUSTAIN": 0.85, "RELEASE": 0.35, "VEL AMT": 0.4, "MODE": "LEGATO", "GLIDE": 0.12, "SPREAD": 0.0},
-        "SHP.CUTOFF .3 0 1 L; SRC.TIMBRE .25 0 1 L; FX 1.MIX .2 .2 1 L; SHP.DRIVE .3 .5 1 SL", "vib", move_arg="SHP.CUTOFF",
+        "SHP.CUTOFF .6 0 .35 L; SHP.RESO .35 .3 1 L; FX 1.MIX .2 .2 1 L; SHP.DRIVE .3 .5 1 SL", "vib", move_arg="SHP.CUTOFF",   # (round 6: K1 measured darker as it turned: its filter was already open at 0.5 and the saw's TIMBRE darkened it. Now the filter opens from dark at 0 to where it sat by the rest position, and above rest the resonance rises, which brightens it; the saw's TIMBRE stays where it sat at rest)
         tone_lab="HALO", tone_txt="A soft, flute-like line at 0; the saw's edge and the filter open through the middle; the top cuts through anything.",
         rows=[["LFO 2", "PITCH", 0.012, "A TIDE+"], ["VELO", "SHP.CUTOFF", 0.12]],
         lfo={"RATE 1": 0.25, "SHAPE 3": "SINE", "RATE 3": 0.3, "SHAPE 2": "SINE", "RATE 2": 0.75, "SYNC 2": "FREE"},          # (LFO 2 free at about 5.5 Hz: 0.03 x 2^(10 x 0.75))

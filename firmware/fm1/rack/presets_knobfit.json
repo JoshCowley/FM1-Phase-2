@@ -1,0 +1,240 @@
+{
+"AURORA": {
+"2": {
+"widen": 2.48
+}
+},
+"CHOIR LOFT": {
+"1": {
+"level": [
+0.0,
+-3.1
+]
+}
+},
+"CLARINET": {
+"4": {
+"level": [
+0.0,
+2.7
+],
+"widen": 1.4
+}
+},
+"CRYSTAL": {
+"1": {
+"level": [
+0.0,
+-8.7
+]
+}
+},
+"FAT MONO": {
+"4": {
+"widen": 2.11
+}
+},
+"GLASS ARP": {
+"1": {
+"level": [
+9,
+-2.2
+]
+}
+},
+"HALO LEAD": {
+"2": {
+"widen": 1.69
+},
+"4": {
+"level": [
+0.0,
+2.2
+],
+"widen": 2.83
+}
+},
+"HORIZON": {
+"1": {
+"level": [
+0.0,
+-3.8
+]
+}
+},
+"LOG DRUM": {
+"2": {
+"widen": 3.5
+}
+},
+"MODEM": {
+"2": {
+"widen": 3.33
+}
+},
+"NEBULA": {
+"2": {
+"widen": 3.5
+}
+},
+"NEON REESE": {
+"4": {
+"widen": 3.5
+}
+},
+"OCTAVE PULSE": {
+"4": {
+"level": [
+0.0,
+3.0
+],
+"widen": 3.5
+}
+},
+"OTHERWORLD": {
+"2": {
+"level": [
+0.0,
+-2.8
+]
+}
+},
+"PICK BASS": {
+"4": {
+"widen": 2.3
+}
+},
+"POWER STAB": {
+"4": {
+"widen": 1.3
+}
+},
+"PULSE CLAV": {
+"1": {
+"level": [
+0.0,
+4.6
+]
+},
+"4": {
+"level": [
+0.0,
+2.6
+],
+"widen": 2.2
+}
+},
+"RING FORGE": {
+"1": {
+"level": [
+9,
+0.0
+]
+}
+},
+"SANDSTORM": {
+"1": {
+"level": [
+3.0,
+-5.6
+]
+},
+"4": {
+"widen": 3.5
+}
+},
+"STARLIGHT": {
+"1": {
+"level": [
+0.0,
+-2.5
+]
+}
+},
+"STEEL STRING": {
+"1": {
+"level": [
+0.0,
+-2.1
+]
+},
+"4": {
+"level": [
+0.0,
+2.2
+]
+}
+},
+"STEP GATE": {
+"1": {
+"level": [
+9,
+-9
+]
+},
+"2": {
+"level": [
+0.0,
+-5.9
+]
+},
+"4": {
+"widen": 1.32
+}
+},
+"SUBTERRA": {
+"4": {
+"widen": 1.32
+}
+},
+"SUNRISE": {
+"4": {
+"widen": 2.86
+}
+},
+"TEMPLE GONG": {
+"1": {
+"level": [
+0.0,
+-9
+]
+}
+},
+"TIDEPOOL": {
+"4": {
+"widen": 1.3
+}
+},
+"VIBRAPHONE": {
+"2": {
+"level": [
+0.0,
+2.3
+]
+}
+},
+"VINTAGE MONO": {
+"4": {
+"level": [
+0.0,
+2.7
+]
+}
+},
+"VOX MACHINA": {
+"1": {
+"level": [
+0.0,
+4.2
+]
+}
+},
+"ZEPHYR": {
+"1": {
+"level": [
+0.0,
+-6.3
+]
+}
+}
+}

@@ -18,6 +18,7 @@ from bank50_lib import P, BR, WV, RG, FL, PK, TD, CHO, REV, DLY
 FX_EP = {"FX1": "CHORUS", "FX2": "REVERB"}
 WB = [0.0, 0.34, 0.67, 1.0]
 LIVEN = True
+KNOBFIT_ON = True     # (round 6: presets_knobfit.json, the knob fit; False gives round 5's knobs)
 SIGNATURE_ON = True   # (round 5: the signature presets in place of near-duplicates; False gives round 4's bank)   # (round 4: the rules after bank(); False gives the bank as it was, for comparing)
 
 
@@ -516,7 +517,8 @@ def bank(pool=None):
         summary="A circuit-bent toy: Braids' wave map, its position thrown on every note by the envelope, a dotted delay and a plate."))
 
     L = put_signature(L) if SIGNATURE_ON else L
-    return [liven(q) for q in L] if LIVEN else L
+    L = [liven(q) for q in L] if LIVEN else L
+    return L                    # (round 6: the knob fit, knob_fit below, runs after the loudness fit, in presets_bank45.py)
 
 
 # ===================================================================================================== ROUND 4 (22 Dec 2026)
@@ -592,7 +594,8 @@ def liven(q):
         if rev: rev["LO CUT"] = max(rev.get("LO CUT", 0.0), 0.75)
         if dly: dly["DUCK"] = max(dly.get("DUCK", 0.0), 0.5)
     elif kind == "lead":
-        sid = None if alive else _free_mod(q)
+        vib = any(r[0] == "LFO 2" and r[1] == "PITCH" for r in q["matrix"])   # (round 6: a lead with its own vibrato row, HALO LEAD, gets no second Tides: it had nothing to drive)
+        sid = None if alive or vib else _free_mod(q)
         if sid:
             q["slots"][sid] = "TIDES"
             q["p"][sid] = TD(*LEAD_TD)
@@ -654,3 +657,78 @@ def put_signature(L):
         last = max((i for i, x in enumerate(L) if x["cat"] == q["cat"]), default=len(L) - 1)
         L.insert(last + 1, q)
     return L
+
+
+# ===================================================================================================== ROUND 6 (22 Dec 2026)
+# Every knob earns its place. Each preset's four knobs were rendered across their travel (work file r6/audit.py: a held note or
+# chord, each knob at 0, 1/4, 1/2, 3/4 and 1 with the others at rest) and the ones that did too little or swung the loudness were
+# fitted; presets_knobfit.json carries the result, as presets_bank45_levels.json carries the loudness fit:
+#   "widen": f   the knob's LIN targets (and any target that starts above the knob's rest) reach f times as far; a LIN target
+#                that is already under way at the rest position has its base moved back by as much, so the preset sounds the same
+#                with its knobs at rest and only the travel either side grows. STEP targets (the glitch at the top) are left alone,
+#                and so are targets under way at rest on anything but a module's own parameter (a matrix row, an effect, the envelope
+#                or the LFOs: their sum at rest is not a plain one).
+#   "level": [lo, hi]   dB to add at the knob's 0 and at its top (against the rest position), by AMP.LEVEL targets either side of
+#                the rest position, so the knob no longer swings the loudness; the level at rest stays as the loudness fit set it
+KNOBFIT = __import__("pathlib").Path(__file__).with_name("presets_knobfit.json")
+
+
+def _kf_base(q, dst):
+    """(get, set) for the value a knob target adds to, or None where the bank does not hold it"""
+    if dst.startswith("ROW "):
+        n = int(dst[4:])
+        if n <= 12:
+            if n > len(q["matrix"]): return None
+            r = q["matrix"][n - 1]
+            return (lambda: r[2], lambda v: r.__setitem__(2, v), (-1.27, 1.27))
+        tg = q.get("lfo_tgt") or []
+        j = n - 13
+        if j >= len(tg) or not tg[j]: return None
+        def put(v, j=j):
+            tg[j] = (tg[j][0], v)
+        return (lambda: tg[j][1], put, (-1.27, 1.27))
+    pre, _, par = dst.partition(".")
+    box = {"LFO": q.get("lfo"), "AMP": q.get("amp"), "SRC": q["p"].get("SRC"), "SHP": q["p"].get("SHP"), "MOD A": q["p"].get("MODA"),
+           "MOD B": q["p"].get("MODB"), "FX 1": q["p"].get("FX1"), "FX 2": q["p"].get("FX2")}.get(pre)
+    if box is None or not isinstance(box.get(par), (int, float)): return None
+    return (lambda: box[par], lambda v: box.__setitem__(par, v), (0.0, 1.0))
+
+
+def knob_fit(q, fit):
+    f = fit.get(q["name"])
+    if not f:
+        return q
+    q["mtgt"] = [list(t) for t in q["mtgt"]]
+    for ks, rule in f.items():
+        k = int(ks)
+        m = q["macros"][k - 1]
+        if "widen" in rule:
+            g = rule["widen"]
+            for t in q["mtgt"]:
+                _, dst, d, s, e, cv = t
+                if t[0] != k or cv == "STEP":
+                    continue
+                nd = max(-1.27, min(1.27, d * g))
+                if m <= s:                      # not under way at rest: the rest sound does not move
+                    t[2] = round(nd, 3)
+                    continue
+                if cv != "LIN" or not dst.startswith(("SRC.", "SHP.", "MOD A.", "MOD B.")) or dst.endswith("AMT"):   # (only the modules' own 0..1 parameters, not the bipolar AMTs: a row's depth, the effects' sends and the envelope and LFO times are not plain sums at rest)
+                    continue
+                b = _kf_base(q, dst)
+                if b is None:
+                    continue
+                get, put, (lo, hi) = b
+                nb = get() - (nd - d) * min(1.0, (m - s) / max(e - s, 1e-6))
+                if lo <= nb <= hi:
+                    put(round(nb, 4))
+                    t[2] = round(nd, 3)
+        if "level" in rule:             # after the loudness fit, so q["amp"]["LEVEL"] is the level the preset plays at
+            lev = q["amp"]["LEVEL"]
+            lo, hi = rule["level"]          # dB at the knob's 0 and its top, against its rest position
+            if lo:
+                base = min(1.0, lev * 10 ** (lo / 40))       # (LEVEL is a squared gain: 40 log10)
+                q["amp"]["LEVEL"] = round(base, 4)
+                q["mtgt"].append([k, "AMP.LEVEL", round(lev - base, 3), 0.0, round(m, 3), "LIN"])
+            if hi and m < 1:
+                q["mtgt"].append([k, "AMP.LEVEL", round(lev * 10 ** (hi / 40) - lev, 3), round(m, 3), 1.0, "LIN"])
+    return q
