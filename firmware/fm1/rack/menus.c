@@ -220,8 +220,8 @@ static int page_knob(const ui_mod_t *m, int sub, int pi)
 /* a module, AMP or OSC page ends in its MOD page (12 Nov 2026, after the Dirtywave M8's mod slots): the matrix rows
  * into that module, four at a time. SELECT steps through its four rows as it steps through pages (MOD_ROWS subs).
  * Round 2 (C): the CONNECTIONS page: every link in (the matrix, the LFO's own rows, the knob layer) and out (MOD A and B's
- * outputs), eight places, four shown at a time */
-#define MOD_ROWS 8
+ * outputs), twelve places, four shown at a time */
+#define MOD_ROWS 12
 #define CONN_VIS 4
 static int has_mod_page(int pg) { return pg == PG_AMP || pg == PG_OSC || pg == PG_FLT || (pg >= PG_SRC && pg <= PG_FX2 && page_mod(pg)); }
 /* the knobs' colours (12 Nov 2026, after Teenage Engineering's colour-linked encoders): K1 blue, K2 green, K3 white,
@@ -1116,7 +1116,7 @@ static void draw_mod_page(int pg)
     cv_text(8, 2, &FONT_T, t, pc);
     cv_text(96, 2, &FONT_T, "TARGET", K_DIM);
     cv_text(158, 2, &FONT_T, "AMOUNT", K_DIM);
-    cv_text(210, 2, &FONT_T, "VIA", K_DIM);
+    cv_text(206, 2, &FONT_T, "VIA", K_DIM);
     cv_blit(0, 96);
     for (k = 0; k < CONN_VIS; k++) {
         int i = top + k, on = i < n && i < MOD_ROWS, src = 0, via = 0, isel = i == sel, kind = on ? c[i].kind : CN_FREE, a100 = 0;
@@ -1160,7 +1160,7 @@ static void draw_mod_page(int pg)
             if (a100 >= 0) cat(t, "+");
             int_text(a100, t + (a100 >= 0));
             cv_text(182 - text_w(&FONT_T, t) / 2, 2, &FONT_T, t, kind == CN_KNOB || kind == CN_LFO ? K_DIM : K_FG);
-            cv_text(210, 7, &FONT_T, vt, K_DIM);
+            cv_text(206, 7, &FONT_T, vt, K_DIM);
         } else if (on) {
             cv_text(14, 7, &FONT_T, isel ? "FREE: TURN K1-K4 TO ADD A LINK IN" : "+ ADD A LINK IN", isel ? K_DIM : K_FAINT);
         } else {
@@ -1168,11 +1168,11 @@ static void draw_mod_page(int pg)
         }
         cv_blit(4, 112 + (uint32_t)k * 27);
     }
-    for (k = MOD_ROWS, nin = 0; k < n; k++)    /* (the places past the eight: links the matrix page shows; the free place is no link) */
+    for (k = MOD_ROWS, nin = 0; k < n; k++)    /* (the places past the twelve; the free place is no link) */
         nin += c[k].kind != CN_FREE;
     if (nin) {
         int_text(nin, t);
-        cat(t, " MORE IN THE MATRIX");
+        cat(t, " MORE NOT SHOWN: SEE THE MATRIX");
         help(t);
     } else if (sel < n && c[sel].kind == CN_KNOB)
         help("THE KNOB LAYER: SET BY THE PRESET");
