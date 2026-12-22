@@ -42,7 +42,11 @@ static struct {
     uint32_t edited_at;                       /* the last edit: the buffers are checked when the knobs rest */
     int edited;
     int learn, learn_m, learn_src;            /* learn_src: the source LEARN links (0: the macro learn_m) */
-    int lfo_hold;                             /* LFO held: K1 picks LEARN's source, K2-K4 link it */
+    int lfo_down, lfo_used, lfo_dbl, lfo_hint; /* (round 2, B) LFO held: a knob turned links hold_src to its parameter (lfo_used: no page on letting go) */
+    int zero_k;                               /* (round 2) the knob whose link a turn just took to 0 (-1 none): it rests there while it keeps turning */
+    uint32_t zero_at;
+    int hold_src;                             /* the source a held LFO links (0: LFO 1); SELECT, while LFO is held, picks it */
+    uint16_t hold_d;                          /* the parameter the held LFO linked last (EDIT, while LFO is held, takes that link away) */
     uint32_t env_at;                          /* ENV went down (let go: its page, unless it was held for the SWEEP), 0 up */
     int env_used;
     uint32_t edit_at;                         /* EDIT went down (a hold is UNDO), 0 up */
@@ -214,8 +218,11 @@ static int page_knob(const ui_mod_t *m, int sub, int pi)
     return -1;
 }
 /* a module, AMP or OSC page ends in its MOD page (12 Nov 2026, after the Dirtywave M8's mod slots): the matrix rows
- * into that module, four at a time. SELECT steps through its four rows as it steps through pages (MOD_ROWS subs) */
-#define MOD_ROWS 4
+ * into that module, four at a time. SELECT steps through its four rows as it steps through pages (MOD_ROWS subs).
+ * Round 2 (C): the CONNECTIONS page: every link in (the matrix, the LFO's own rows, the knob layer) and out (MOD A and B's
+ * outputs), eight places, four shown at a time */
+#define MOD_ROWS 8
+#define CONN_VIS 4
 static int has_mod_page(int pg) { return pg == PG_AMP || pg == PG_OSC || pg == PG_FLT || (pg >= PG_SRC && pg <= PG_FX2 && page_mod(pg)); }
 /* the knobs' colours (12 Nov 2026, after Teenage Engineering's colour-linked encoders): K1 blue, K2 green, K3 white,
  * K4 orange, on a page's gauges and on the part of its picture each one moves, so the knob and what it changes on the
@@ -443,6 +450,39 @@ static uint16_t mod_colour(int slot, int param)
         if (route_dst(r, &src, &via, &amt) == want && src && fm_fabsf(amt) > 0.001f)
             return src_colour(src);
     return 0;
+}
+
+/* (round 2, A: modulation rings) every connection into (slot, param), at most RING_N: its source's colour and how far it can move
+ * the value, as fractions of the parameter's range (the engine adds amount x source x the range, rack.cc P). The matrix rows and
+ * the LFO's own rows first, then the knob layer (depth %). A source that swings both ways (the LFOs, MOD A and B, RANDOM, MSEQ)
+ * reaches either side of the value; the others (macros, velocity, key, the envelope) one side */
+#define RING_N 2
+static int src_bip(int s) { return (s >= 9 && s <= 15) || s == 7 || (s >= 17 && s <= 20); }
+static int mod_rings(int slot, int param, uint16_t *col, float *lo, float *hi)
+{
+    int r, n = 0, src, via, k, i;
+    float amt;
+    uint16_t want = (uint16_t)((slot + 1) << 8 | param);
+    for (r = 0; r < 18 && n < RING_N; r++)
+        if (route_dst(r, &src, &via, &amt) == want && src && fm_fabsf(amt) > 0.001f) {
+            float a = fm_fabsf(amt);
+            col[n] = src_colour(src);
+            lo[n] = src_bip(src) ? -a : amt < 0.0f ? amt : 0.0f;
+            hi[n] = src_bip(src) ? a : amt > 0.0f ? amt : 0.0f;
+            n++;
+        }
+    for (k = 0; k < 4 && n < RING_N; k++)
+        for (i = 0; i < 8 && n < RING_N; i++) {
+            int o[5], d = rk_get_macro_target(k, i, o);
+            if (d && o[0] == slot && o[1] == param) {
+                float a = (float)d * 0.01f;
+                col[n] = MC_MACRO;
+                lo[n] = a < 0.0f ? a : 0.0f;
+                hi[n] = a > 0.0f ? a : 0.0f;
+                n++;
+            }
+        }
+    return n;
 }
 
 static int src_step(int s, int k)
@@ -928,20 +968,58 @@ static void param_cells(int pg)
 
 static void edited(void);
 /* ---------------------------------------------------------- a module's MOD page (12 Nov 2026) */
-/* the matrix rows (of the 12) that move this page's module, in row order: AMP's page takes AMP's own parameters,
- * OSC's the oscillator's (both live on AMP's slot) */
-static int mod_rows(int pg, int *rows)
+/* (round 2, C) one place on a module's CONNECTIONS page */
+enum { CN_IN, CN_LFO, CN_KNOB, CN_OUT, CN_FREE };
+typedef struct { uint8_t kind, row, k, idx; } conn_t;
+static int conn_mine(int pg, uint16_t d)      /* a target on this page's module: AMP's page AMP's own parameters, OSC's the oscillator's */
 {
-    int r, n = 0, src, via, slot = page_slot(pg);
+    int ds = d ? (int)((d >> 8) & 0x7F) - 1 : -2, pi = d & 0xFF;
+    if (!d || (d & 0x8000u) || ds != page_slot(pg))
+        return 0;
+    return !(pg == PG_OSC ? pi < OSC_P0 : pg == PG_FLT ? pi < FLT_P0 : pg == PG_AMP ? pi >= OSC_P0 : 0);
+}
+static int conn_out_src(int pg, int s)        /* a source this page's module gives out (MOD A's and MOD B's outputs) */
+{
+    return (pg == PG_MODA && (s == 9 || s == 10)) || (pg == PG_MODB && (s == 11 || s == 12));
+}
+/* the page's places in order: in from the matrix, in from the LFO's rows, in from the knob layer, out, then one free place
+ * (a new link in) while the matrix has a row free; n the count, at most MOD_ROWS */
+static int conn_list(int pg, conn_t *c)
+{
+    int r, n = 0, src, via, k, i, nfree = 0;
     float amt;
     for (r = 0; r < 12; r++) {
         uint16_t d = route_dst(r, &src, &via, &amt);
-        int ds = d ? (int)((d >> 8) & 0x7F) - 1 : -2, pi = d & 0xFF;
-        if (!d || (d & 0x8000u) || ds != slot)
-            continue;
-        if (pg == PG_OSC ? pi < OSC_P0 : pg == PG_FLT ? pi < FLT_P0 : pg == PG_AMP ? pi >= OSC_P0 : 0)
-            continue;
-        rows[n++] = r;
+        if (!d) nfree++;
+        else if (src && conn_mine(pg, d) && n < 32) { c[n].kind = CN_IN; c[n].row = (uint8_t)r; n++; }
+    }
+    for (r = 12; r < 18; r++) {
+        uint16_t d = route_dst(r, &src, &via, &amt);
+        if (src && conn_mine(pg, d) && fm_fabsf(amt) > 0.001f && n < 32) { c[n].kind = CN_LFO; c[n].row = (uint8_t)r; n++; }
+    }
+    for (k = 0; k < 4; k++)
+        for (i = 0; i < 8; i++) {
+            int o[5], dp = rk_get_macro_target(k, i, o);
+            if (dp && o[0] >= -1 && o[0] < RS_N && conn_mine(pg, (uint16_t)((o[0] + 1) << 8 | (o[1] & 0xFF))) && n < 32) {
+                c[n].kind = CN_KNOB; c[n].k = (uint8_t)k; c[n].idx = (uint8_t)i; n++;
+            }
+        }
+    for (r = 0; r < 12; r++) {
+        uint16_t d = route_dst(r, &src, &via, &amt);
+        if (d && conn_out_src(pg, src) && n < 32) { c[n].kind = CN_OUT; c[n].row = (uint8_t)r; n++; }
+    }
+    if (nfree && n < 32) { c[n].kind = CN_FREE; n++; }
+    return n;
+}
+/* the matrix rows (of the 12) that move this page's module, in row order (the CONNECTIONS page's IN rows) */
+static int mod_rows(int pg, int *rows)
+{
+    int r, n = 0, src, via;
+    float amt;
+    for (r = 0; r < 12; r++) {
+        uint16_t d = route_dst(r, &src, &via, &amt);
+        if (src && conn_mine(pg, d))
+            rows[n++] = r;
     }
     return n;
 }
@@ -963,15 +1041,30 @@ static uint16_t mod_dst_step(int pg, uint16_t d, int k)
         return list[k > 0 ? 0 : n - 1];
     return list[(at + (k > 0 ? 1 : -1) + n) % n];
 }
-/* K1 source, K2 target, K3 amount, K4 via, on the row SELECT is on; a free row takes the matrix's first free one */
+static void cat_int(char *d, int v);
+/* K1 source, K2 target, K3 amount, K4 via, on the place SELECT is on. A link in from the matrix: all four (K2 among this module's
+ * parameters); a link out: all four (K2 anywhere); the LFO's own rows: K3 (their targets are the LFO page's); the knob layer is
+ * the preset's (its own page sets it). The free place takes the matrix's first free row */
 static void mod_knob(int pg, int k, int32_t e)
 {
     const ui_mod_t *m = page_mod(pg);
-    int rows[12], n = mod_rows(pg, rows), sel = mn.sub - m->npages, r, src, via, i;
+    conn_t c[32];
+    int n = conn_list(pg, c), sel = mn.sub - m->npages, r, src, via, i, kind;
     float amt;
     uint16_t d;
-    if (sel < n) {
-        r = rows[sel];
+    if (sel >= n) sel = n - 1;
+    if (sel < 0) return;
+    kind = c[sel].kind;
+    if (kind == CN_KNOB) {
+        app_say("KNOB LAYER", "SET BY THE PRESET");
+        return;
+    }
+    if (kind == CN_LFO && k != 2) {
+        app_say("LFO TARGETS", "SET ON THE LFO PAGE");
+        return;
+    }
+    if (kind != CN_FREE) {
+        r = c[sel].row;
         d = route_dst(r, &src, &via, &amt);
     } else {
         for (r = 0; r < 12; r++)
@@ -991,63 +1084,101 @@ static void mod_knob(int pg, int k, int32_t e)
         }
     }
     if (k == 0) { src = src_step(src, (int)e); if (!src) src = src_step(src, (int)e); }
-    if (k == 1) d = mod_dst_step(pg, d, (int)e);
+    if (k == 1) d = kind == CN_OUT ? dst_step(d, (int)e) : mod_dst_step(pg, d, (int)e);
     if (k == 2) amt = fm_clampf(amt + (float)e * 0.01f, -1.0f, 1.0f);
     if (k == 3) via = src_step(via, (int)e);
     route_set(r, src, d, amt, via);
-    n = mod_rows(pg, rows);                   /* a new row may sort above the others: SELECT follows it */
-    for (i = 0; i < n; i++)
-        if (rows[i] == r && i < MOD_ROWS)
+    n = conn_list(pg, c);                     /* the place may move (a new row sorts in, an out becomes an in): SELECT follows it */
+    for (i = 0; i < n && i < MOD_ROWS; i++)
+        if (c[i].kind != CN_KNOB && c[i].kind != CN_FREE && c[i].row == r)
             mn.sub = m->npages + i;
     edited();
 }
 static void draw_mod_page(int pg)
 {
     const ui_mod_t *m = page_mod(pg);
-    int rows[12], n = mod_rows(pg, rows), sel = mn.sub - m->npages, k;
-    uint16_t c = page_colour(pg);
+    conn_t c[32];
+    int n = conn_list(pg, c), sel = mn.sub - m->npages, k, top, nin = 0, nout = 0;
+    uint16_t pc = page_colour(pg);
     char t[32];
+    for (k = 0; k < n; k++) { if (c[k].kind == CN_OUT) nout++; else if (c[k].kind != CN_FREE) nin++; }
+    top = sel - (CONN_VIS - 1);
+    if (top < 0) top = 0;
     cv_begin(240, 16, K_BG);
-    cv_text(8, 2, &FONT_T, "SOURCE", K_DIM);
-    cv_text(76, 2, &FONT_T, "TARGET", K_DIM);
-    cv_text(150, 2, &FONT_T, "AMOUNT", K_DIM);
-    cv_text(204, 2, &FONT_T, "VIA", K_DIM);
+    t[0] = 0;
+    int_text(nin, t);
+    cat(t, " IN");
+    if (conn_out_src(pg, 9) || conn_out_src(pg, 11)) {
+        cat(t, "  ");
+        cat_int(t, nout);
+        cat(t, " OUT");
+    }
+    cv_text(8, 2, &FONT_T, t, pc);
+    cv_text(96, 2, &FONT_T, "TARGET", K_DIM);
+    cv_text(158, 2, &FONT_T, "AMOUNT", K_DIM);
+    cv_text(210, 2, &FONT_T, "VIA", K_DIM);
     cv_blit(0, 96);
-    for (k = 0; k < MOD_ROWS; k++) {
-        int on = k < n, src = 0, via = 0, isel = k == sel;
+    for (k = 0; k < CONN_VIS; k++) {
+        int i = top + k, on = i < n && i < MOD_ROWS, src = 0, via = 0, isel = i == sel, kind = on ? c[i].kind : CN_FREE, a100 = 0;
         float amt = 0.0f;
-        uint16_t d = on ? route_dst(rows[k], &src, &via, &amt) : 0;
+        uint16_t d = 0, sc;
+        const char *vt = "-";
         cv_begin(232, 25, K_BG);
         rrect(0, 0, 232, 25, isel ? K_SEL : K_CELL, 4);
         if (isel)
-            cv_rect(0, 0, 2, 25, c);
-        if (on) {
-            int32_t a = (int32_t)(amt * 100.0f + (amt < 0 ? -0.5f : 0.5f)), z = 172, ex = z + (int32_t)(amt * 24.0f);
-            rrect(5, 11, 6, 6, src_colour(src), 3);
-            cv_text(14, 7, &FONT_T, src_name(src), src_colour(src));
+            cv_rect(0, 0, 2, 25, pc);
+        if (on && kind == CN_KNOB) {
+            int o[5], dp = rk_get_macro_target(c[i].k, c[i].idx, o);
+            src = 1 + c[i].k;
+            amt = (float)dp * 0.01f;
+            d = (uint16_t)((o[0] + 1) << 8 | (o[1] & 0xFF));
+            vt = "KNOB";
+        } else if (on && kind != CN_FREE) {
+            d = route_dst(c[i].row, &src, &via, &amt);
+            vt = kind == CN_LFO ? "LFO" : via ? src_name(via) : "-";
+        }
+        if (on && kind != CN_FREE) {
+            int32_t z = 182, ex;
+            sc = src_colour(src);
+            a100 = (int)(amt * 100.0f + (amt < 0 ? -0.5f : 0.5f));
+            ex = z + (int32_t)(amt * 22.0f);
+            /* IN: the source flows into the module (the arrow points at the target); OUT: the module's output flows away */
+            cv_text(5, 7, &FONT_T, kind == CN_OUT ? "OUT" : "IN", kind == CN_OUT ? pc : K_DIM);
+            rrect(26, 11, 5, 5, sc, 2);
+            cv_text(34, 7, &FONT_T, src_name(src), sc);
+            cv_text(88, 7, &FONT_T, ">", K_DIM);
             dst_name(d, t);
-            {                                 /* the parameter alone: the slot is this page's */
+            if (kind != CN_OUT) {                 /* the parameter alone: the slot is this page's */
                 const char *p = t;
                 while (*p && *p != '.') p++;
-                cv_text(72, 7, &FONT_T, *p ? p + 1 : t, K_FG);
-            }
-            rrect(148, 13, 48, 3, K_FAINT, 1);
-            if (ex != z) cv_rect(ex < z ? ex : z, 13, ex < z ? z - ex : ex - z, 3, src_colour(src));
+                cv_text(96, 7, &FONT_T, *p ? p + 1 : t, K_FG);
+            } else
+                cv_text(96, 7, &FONT_T, t, K_FG);
+            rrect(160, 15, 44, 3, K_FAINT, 1);
+            if (ex != z) cv_rect(ex < z ? ex : z, 15, ex < z ? z - ex : ex - z, 3, sc);
             t[0] = 0;
-            if (a >= 0) cat(t, "+");
-            int_text(a, t + (a >= 0));
-            cv_text(172 - text_w(&FONT_T, t) / 2, 0, &FONT_T, t, K_FG);
-            cv_text(204, 7, &FONT_T, via ? src_name(via) : "-", K_DIM);
+            if (a100 >= 0) cat(t, "+");
+            int_text(a100, t + (a100 >= 0));
+            cv_text(182 - text_w(&FONT_T, t) / 2, 2, &FONT_T, t, kind == CN_KNOB || kind == CN_LFO ? K_DIM : K_FG);
+            cv_text(210, 7, &FONT_T, vt, K_DIM);
+        } else if (on) {
+            cv_text(14, 7, &FONT_T, isel ? "FREE: TURN K1-K4 TO ADD A LINK IN" : "+ ADD A LINK IN", isel ? K_DIM : K_FAINT);
         } else {
-            cv_text(14, 7, &FONT_T, isel ? "FREE: TURN K1-K4 TO ADD" : "-", isel ? K_DIM : K_FAINT);
+            cv_text(14, 7, &FONT_T, "-", K_FAINT);
         }
         cv_blit(4, 112 + (uint32_t)k * 27);
     }
-    if (n > MOD_ROWS) {
-        int_text(n - MOD_ROWS, t);
+    for (k = MOD_ROWS, nin = 0; k < n; k++)    /* (the places past the eight: links the matrix page shows; the free place is no link) */
+        nin += c[k].kind != CN_FREE;
+    if (nin) {
+        int_text(nin, t);
         cat(t, " MORE IN THE MATRIX");
         help(t);
-    } else
+    } else if (sel < n && c[sel].kind == CN_KNOB)
+        help("THE KNOB LAYER: SET BY THE PRESET");
+    else if (sel < n && c[sel].kind == CN_LFO)
+        help("K3 AMOUNT  (TARGETS: THE LFO PAGE)");
+    else
         help("SELECT: ROW  K1 SRC K2 TARGET K3 AMT K4 VIA");
 }
 
@@ -1117,7 +1248,7 @@ static void draw_param_page(int pg)
     if (is_mod_sub(pg)) {
         title[0] = 0;
         cat(title, pg == PG_OSC ? "OSC" : m->name);
-        cat(title, " MOD");
+        cat(title, " LINKS");
     }
     {
         int np = npages(pg), sb = mn.sub;
@@ -1586,20 +1717,25 @@ static int learnable(int pg)
         return mn.sub < UI_LFO.npages;        /* not the LFO target pages */
     return (pg == PG_AMP || pg == PG_OSC || pg == PG_FLT || (is_slot_page(pg) && page_mod(pg))) && !is_mod_sub(pg);
 }
-/* a knob turned while learning: the macro linked to its parameter, the turn its amount */
-static void learn_turn(int k, int32_t e)
+/* a knob turned while learning (or, round 2, while LFO is held): msrc linked to its parameter, the turn its amount. Back to 0, the
+ * link goes and its matrix row is free again */
+static uint16_t link_turn(int k, int32_t e, int msrc)
 {
     const ui_mod_t *m = page_mod(mn.page);
-    int slot = page_slot(mn.page), pi, r, row = -1, free_row = -1, src, via, msrc = learn_source();
+    int slot = page_slot(mn.page), pi, r, row = -1, free_row = -1, src, via;
     float amt;
     uint16_t d;
     char t[40], u[24];
     if (!m || mn.sub >= m->npages || k >= m->pages[mn.sub])
-        return;
+        return 0;
     pi = page_ix(m, mn.sub, k);
     if (!m->p[pi].mod) {
         app_say(m->p[pi].l, "CAN'T BE MODULATED");
-        return;
+        return 0;
+    }
+    if (mn.zero_at && mn.zero_k == k && plat_ms() - mn.zero_at < 350u) {
+        mn.zero_at = ms_stamp();              /* a link just taken to 0: the turn rests there until the knob stops a moment */
+        return 0;
     }
     d = (uint16_t)((slot + 1) << 8 | (pofs(mn.page) + pi));
     for (r = 0; r < 12; r++) {
@@ -1612,13 +1748,30 @@ static void learn_turn(int k, int32_t e)
     if (row < 0) {
         if (free_row < 0) {
             app_say("MATRIX FULL", "FREE A ROW");
-            return;
+            return 0;
         }
         row = free_row;
         route_set(row, msrc, d, 0.0f, 0);
     }
     route_dst(row, &src, &via, &amt);
-    amt = fm_clampf(amt + (float)e * 0.02f, -1.0f, 1.0f);
+    {   /* (a turn that crosses 0 stops there first, so the link can be taken away without overshooting) */
+        float na = fm_clampf(amt + (float)e * 0.02f, -1.0f, 1.0f);
+        if ((amt > 0.0f && na < 0.0f) || (amt < 0.0f && na > 0.0f)) na = 0.0f;
+        amt = fm_fabsf(na) < 0.005f ? 0.0f : na;
+    }
+    if (amt == 0.0f) {
+        route_set(row, 0, 0, 0.0f, 0);
+        mn.zero_k = k;
+        mn.zero_at = ms_stamp();
+        t[0] = 0;
+        cat(t, src_name(msrc));
+        cat(t, ">");
+        dst_name(d, u);
+        cat(t, u);
+        app_say(t, "LINK REMOVED");
+        edited();
+        return d;
+    }
     route_set(row, msrc, d, amt, via);
     t[0] = 0;
     cat(t, src_name(msrc));
@@ -1632,6 +1785,33 @@ static void learn_turn(int k, int32_t e)
         int_text(a, u + (a >= 0));
     }
     app_say(t, u);
+    edited();
+    return d;
+}
+static void learn_turn(int k, int32_t e) { link_turn(k, e, learn_source()); }
+/* (round 2, B) the source a held LFO links */
+static int hold_source(void) { return mn.hold_src && src_ok(mn.hold_src) ? mn.hold_src : 13; }
+/* (round 2, B) EDIT while LFO is held: the held source's link into the parameter it linked last goes */
+static void hold_unlink(void)
+{
+    int r, src, via, n = 0, hs = hold_source();
+    float amt;
+    char t[40], u[24];
+    for (r = 0; r < 12 && mn.hold_d; r++)
+        if (route_dst(r, &src, &via, &amt) == mn.hold_d && src == hs) {
+            route_set(r, 0, 0, 0.0f, 0);
+            n++;
+        }
+    t[0] = 0;
+    cat(t, src_name(hs));
+    if (!n) {
+        app_say(t, "NOTHING LINKED YET");
+        return;
+    }
+    cat(t, ">");
+    dst_name(mn.hold_d, u);
+    cat(t, u);
+    app_say(t, "LINK REMOVED");
     edited();
 }
 
@@ -1975,6 +2155,11 @@ static int menu_input(uint32_t press, uint32_t btn)
     if (press >> B_EDIT & 1u) {               /* EDIT (10 Nov 2026): a tap turns the page when let go; held, UNDO */
         mn.edit_at = ms_stamp();
         mn.edit_long = both;
+        if (mn.lfo_down && !both) {           /* (round 2, B) LFO held: EDIT takes the last link away, and is no tap or UNDO */
+            mn.edit_long = 1;
+            mn.lfo_used = 1;
+            hold_unlink();
+        }
     }
     if (mn.edit_at && (btn >> B_EDIT & 1u) && !mn.edit_long && plat_ms() - mn.edit_at >= HOLD_MS) {
         mn.edit_long = 1;
@@ -1996,14 +2181,33 @@ static int menu_input(uint32_t press, uint32_t btn)
     }
     /* LFO (update 38; 2.34): a tap on another page opens the LFO page at once; a second tap within 0.3 s: the MATRIX; a tap on one of
      * the LFO button's own pages waits that 0.3 s, then goes to the next group (so a double tap is only ever the MATRIX) */
+    /* (round 2, B) the pages move when LFO is let go, not pressed: held, a knob turned links the LFO (or the source SELECT picks)
+     * to that knob's parameter, the turn its depth, and then letting go turns no page */
     if (press >> B_LFO & 1u) {
+        mn.lfo_down = 1;
+        mn.lfo_used = 0;
+        mn.lfo_hint = 0;
         if (mn.lfo_at && plat_ms() - mn.lfo_at < EDIT_DOUBLE_MS) {
             mn.lfo_at = 0;
             mn.lfo_pend = 0;
+            mn.lfo_dbl = 1;
             go(PG_MATRIX);
         } else {
-            int here = mn.page == PG_LFO || mn.page == PG_MODA || mn.page == PG_MODB || mn.page == PG_MSEQ || mn.page == PG_MATRIX;
             mn.lfo_at = ms_stamp();
+            mn.lfo_dbl = 0;
+        }
+    }
+    if (mn.lfo_down && (btn >> B_LFO & 1u) && !mn.lfo_used && !mn.lfo_hint && !mn.lfo_dbl && learnable(mn.page)
+        && plat_ms() - mn.lfo_at >= 350u) {
+        mn.lfo_hint = 1;                      /* held a moment on a page it can link from: say how */
+        app_say(src_name(hold_source()), "TURN A KNOB TO LINK");
+    }
+    if (mn.lfo_down && !(btn >> B_LFO & 1u)) {
+        mn.lfo_down = 0;
+        if (mn.lfo_used) {
+            mn.lfo_at = 0;                    /* (a link was made: no page, and no double tap from it) */
+        } else if (!mn.lfo_dbl) {
+            int here = mn.page == PG_LFO || mn.page == PG_MODA || mn.page == PG_MODB || mn.page == PG_MSEQ || mn.page == PG_MATRIX;
             if (here && !mn.pick)
                 mn.lfo_pend = 1;
             else
@@ -2195,6 +2399,14 @@ static int menu_input(uint32_t press, uint32_t btn)
         app_say("LEARN", src_name(s2));
         ui.redraw = 1;
     }
+    if (mn.lfo_down && !mn.lfo_dbl && mn.page != PG_HOME && !is_seq_page(mn.page) && (e = plat_enc(EN_SELECT)) != 0) {
+        int s2 = src_step(hold_source(), (int)e);   /* (round 2, B) LFO held: SELECT picks the source it links */
+        if (!s2) s2 = src_step(s2, (int)e);
+        mn.hold_src = s2;
+        mn.lfo_used = 1;
+        app_say(src_name(s2), "TURN A KNOB TO LINK");
+        ui.redraw = 1;
+    }
     if (mn.page == PG_HOME)
         return 0;                   /* holding LFO on home: the knobs are LEARN's, not the macros' */
     if (is_seq_page(mn.page)) {               /* the sequencer's pages: their own encoders */
@@ -2238,9 +2450,13 @@ static int menu_input(uint32_t press, uint32_t btn)
         mn.pick_ix = (mn.pick_ix + (e > 0 ? 1 : -1) + n) % n;   /* round: from EMPTY, one more is the first */
         ui.redraw = 1;
     }
-    for (k = mn.lfo_hold ? 1 : 0; k < 4; k++)
+    for (k = 0; k < 4; k++)
         if ((e = plat_enc(EN_K1 + k)) != 0 && mn.page != PG_RACK && !mn.pick) {
-            if (mn.learn && learnable(mn.page))
+            if (mn.lfo_down && !mn.lfo_dbl && learnable(mn.page)) {
+                uint16_t d = link_turn(k, e, hold_source());
+                if (d) mn.hold_d = d;
+                mn.lfo_used = 1;
+            } else if (mn.learn && learnable(mn.page))
                 learn_turn(k, e);
             else
                 knob(k, e);

@@ -230,9 +230,12 @@ static void home_readouts(void);
 static uint32_t home_sig(void);
 
 /* one of the four read-outs: name, a small arc, the value, in the knob's colour; g (0-256) how lately it was turned: it grows */
-static void cp_ro_cell(int k, const char *l, const char *t, float f, int bip, int list, uint16_t kcol, int32_t g)
+/* (round 2, A) nr rings round the arc, one for each connection into the parameter (menus.c mod_rings): the span it can move the
+ * value, in its source's colour; lf (0-1, -1 none) where the value is now, a dot on the arc */
+static void cp_ro_cell(int k, const char *l, const char *t, float f, int bip, int list, uint16_t kcol, int32_t g,
+                       int nr, const uint16_t *rc, const float *rlo, const float *rhi, float lf)
 {
-    int32_t x0 = k * 60, cx = x0 + 13, cy = 27, r, w = 2, a;
+    int32_t x0 = k * 60, cx = x0 + 13, cy = 27, r, w = 2, a, i, tx = nr ? 30 : 0;
     cv_text(x0 + 3, 2, &FONT_T, l, mix565(kcol, K_DIM, 110 + (uint32_t)g * 145u / 256u));
     if (list) {
         const felucca_font_t *fo = g > 40 && text_w(&FONT_B, t) <= 56 ? &FONT_B : &FONT_T;
@@ -241,17 +244,31 @@ static void cp_ro_cell(int k, const char *l, const char *t, float f, int bip, in
             cv_rect(x0 + 3, 37, 14 * g / 256, 1, kcol);
         return;
     }
-    r = 8 + (int32_t)(3 * g / 256);
+    r = nr ? 8 : 8 + (int32_t)(3 * g / 256);      /* (with rings the arc stays small: they sit round it) */
     f = fm_clampf(f, 0.0f, 1.0f);
+    for (i = 0; i < nr; i++) {                 /* the rings: 28 dots each, lit where the connection can take the value */
+        int32_t rr = 12 + 3 * i;
+        float lo = f + rlo[i], hi = f + rhi[i];
+        for (a = 0; a < 28; a++) {
+            int32_t ang = 96 + a * 192 / 27, px = cx + (cp_cos(ang) * rr >> 14), py = cy + (cp_sin(ang) * rr >> 14);
+            float at = (float)a / 27.0f;
+            if (at >= lo - 0.02f && at <= hi + 0.02f)
+                cv_rect(px, py, 2, 2, mix565(rc[i], K_BG, 190u + (uint32_t)g / 4u));
+        }
+    }
     for (a = 0; a < 28; a++) {            /* the arc, 270 degrees from the bottom left, round over the top */
         int32_t ang = 96 + a * 192 / 27, px = cx + (cp_cos(ang) * r >> 14), py = cy + (cp_sin(ang) * r >> 14);
         int on = bip ? (f >= 0.5f ? a >= 13 && (float)a / 27.0f <= f + 0.02f : a <= 14 && (float)a / 27.0f >= f - 0.02f) : (float)a / 27.0f <= f + 0.001f;
         cv_rect(px - (w - 1) / 2, py - (w - 1) / 2, w, w, on ? mix565(kcol, K_FG, 256u - (uint32_t)g / 3u) : mix565(kcol, K_BG, 50));
     }
-    if (g > 40 && text_w(&FONT_B, t) <= 38)
-        cv_text(x0 + 26, 15, &FONT_B, t, K_FG);
+    if (nr && lf >= 0.0f) {                    /* the value as the patch moves it now: a dot in the first ring's colour */
+        int32_t ang = 96 + (int32_t)(fm_clampf(lf, 0.0f, 1.0f) * 192.0f), px = cx + (cp_cos(ang) * r >> 14), py = cy + (cp_sin(ang) * r >> 14);
+        cv_rect(px - 1, py - 1, 3, 3, rc[0]);
+    }
+    if (g > 40 && text_w(&FONT_B, t) <= 38 - tx / 3)
+        cv_text(x0 + 26 + tx / 6, 15, &FONT_B, t, K_FG);
     else
-        cv_text(x0 + 24, 19, &FONT_T, t, mix565(K_FG, K_DIM, 160 + (uint32_t)g / 4u));
+        cv_text(x0 + 24 + tx / 6, 19, &FONT_T, t, mix565(K_FG, K_DIM, 160 + (uint32_t)g / 4u));
 }
 static void cp_ro_begin(void)
 {
@@ -291,7 +308,17 @@ static void cp_readouts(int pg, const ui_mod_t *m)
         l[q] = 0;
         while (text_w(&FONT_T, l) > 56 && q > 1) l[--q] = 0;
         fmt(p, v, t);
-        cp_ro_cell(k, l, t, frac(p, v), p->t == UT_BIP, p->t == UT_LIST || p->t == UT_INT, cp.scene == SC_WAVE ? K_C_WAVE : KNOB_C[k], g);
+        {
+            uint16_t rc[RING_N];
+            float rlo[RING_N], rhi[RING_N], lf = -1.0f;
+            int ei = pofs(pg) + pi, nr = p->mod && slot >= 0 ? mod_rings(slot, ei, rc, rlo, rhi) : 0;
+            if (nr && slot != RS_LFO) {
+                const float *live = rk_monitor(slot);
+                lf = frac(p, ei < 16 ? live[ei] : live[168 + ei - 16]);
+            }
+            cp_ro_cell(k, l, t, frac(p, v), p->t == UT_BIP, p->t == UT_LIST || p->t == UT_INT, cp.scene == SC_WAVE ? K_C_WAVE : KNOB_C[k], g,
+                       p->t == UT_LIST || p->t == UT_INT ? 0 : nr, rc, rlo, rhi, lf);
+        }
     }
     cp.pkey = key;
     cp_send(CP_RY, 40, cp.rh + CP_H);
