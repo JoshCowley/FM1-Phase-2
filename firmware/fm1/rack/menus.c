@@ -3,7 +3,7 @@
  * app.c (included after the screen's helpers). The page's buttons, as printed on the FM-1:
  *
  *   EDIT   the source (SRC), then OSC     ENV   AMP, FILTER, then the shaper (SHP)
- *   LFO    LFO, GATE PATTERN, MOD A, MOD B, MSEQ, MATRIX    FX    FX 1, FX 2, JAM
+ *   LFO    LFO, GATE PATTERN, MOD A, MOD B, MSEQ, MATRIX    FX    FX 1 (CHORUS), FX 2 (DELAY), FX 3 (REVERB), JAM
  *   ARP    the arp                        HOME  home; on home, the rack and back
  *   SEL    scale + chord, then the keys   GLO   GLOBAL: tempo, touch, tuning, MIDI, EQ, CPU, click, display
  *   (2.34: tap a button again = its next GROUP of pages, as above; SELECT = the pages inside the group)
@@ -28,7 +28,7 @@
 static void entry_name(int e, char *t);
 
 enum { PG_HOME, PG_RACK, PG_SRC, PG_SHP, PG_MODA, PG_MODB, PG_FX1, PG_FX2, PG_AMP, PG_LFO, PG_MATRIX, PG_SEL, PG_GLO,
-       PG_ARP, PG_OSC, PG_SEQ, PG_MSEQ, PG_FLT, PG_JAM };
+       PG_ARP, PG_OSC, PG_SEQ, PG_MSEQ, PG_FLT, PG_JAM, PG_FX3 };   /* PG_FX3 (round 3): the rack's reverb */
 static int is_seq_page(int pg);               /* the sequencer's pages (seqpages.c) */
 static void seq_encoders(void);
 static void seq_delete(void);
@@ -61,7 +61,8 @@ static struct {
     int sel_n, arp_n, arp_long;               /* taps so far: 1 the page, 2 and 3 their toggles */
     int tap_pg, tap_sub;                      /* the page before a first tap opened SEL / ARP (two or three: back to it) */
     float chord_mem;                          /* the chord type two taps on SEL turned off (what they turn back on) */
-    uint32_t fx_at, fx_arm, fx_tap;           /* FX down (held: FX on/off armed), armed since, first tap of two */
+    uint32_t fx_at, fx_arm, fx_tap;           /* FX down (held: FX on/off armed), armed since, the last tap */
+    uint8_t fx_ntap;                          /* (round 3) taps after the first, while armed */
     int fx_long;
     uint32_t fx_dt;                           /* (update 28) FX tapped (a page), let go: a second tap within 0.3 s is JAM on / off */
     int fx_pg, fx_sub, fx_second;             /* the page before that tap; this press came within 0.3 s of it */
@@ -90,7 +91,11 @@ static const ui_mod_t *ui_mod(int id)
     return 0;
 }
 
-static int page_slot(int pg) { return pg >= PG_SRC && pg <= PG_FX2 ? pg - PG_SRC : pg == PG_AMP || pg == PG_OSC ? RS_AMP : pg == PG_LFO ? RS_LFO : pg == PG_FLT ? RS_GLO : -1; }
+/* Round 3 (22 Dec 2026): the FIXED RACK. FX 1 is always CHORUS, FX 2 DELAY and FX 3 REVERB (engine slot 9, RS_FX3); a preset
+ * sets how much of each is heard (each one's MIX: 0 is unused, and costs no time and no memory) */
+static int is_slot_pg(int pg) { return (pg >= PG_SRC && pg <= PG_FX2) || pg == PG_FX3; }
+static int is_fx_slot(int s) { return s == RS_FX1 || s == RS_FX2 || s == RS_FX3; }
+static int page_slot(int pg) { return pg >= PG_SRC && pg <= PG_FX2 ? pg - PG_SRC : pg == PG_FX3 ? RS_FX3 : pg == PG_AMP || pg == PG_OSC ? RS_AMP : pg == PG_LFO ? RS_LFO : pg == PG_FLT ? RS_GLO : -1; }
 static int pofs(int pg) { return pg == PG_OSC ? OSC_P0 : pg == PG_FLT ? FLT_P0 : 0; }   /* the page's first parameter in its slot */
 static int is_fixed(int pg) { return (pg >= PG_SEL && pg <= PG_ARP) || pg == PG_JAM; }
 /* Where the values of SEL's, GLOBAL's and ARP's pages sit (Nov 2026, after Josh: LAYER MIDI CH and CHORD + ARP in GLOBAL,
@@ -146,14 +151,14 @@ static const ui_mod_t *page_mod(int pg)
         return &UI_LFO;
     if (pg == PG_FLT)
         return &UI_FLT;
-    return pg >= PG_SRC && pg <= PG_FX2 ? ui_mod(rc_patch.mod[pg - PG_SRC]) : 0;
+    return is_slot_pg(pg) ? ui_mod(rc_patch.mod[page_slot(pg)]) : 0;
 }
 static uint16_t slot_colour(int slot)
 {
-    const uint16_t C[] = {K_SRC, K_SHP, K_MOD, K_MOD, K_FX, K_FX, K_AMP, K_FG, K_LFO};
-    return slot >= 0 && slot < 9 ? C[slot] : K_FG;
+    const uint16_t C[] = {K_SRC, K_SHP, K_MOD, K_MOD, K_FX, K_FX, K_AMP, K_FG, K_LFO, K_FX};
+    return slot >= 0 && slot < 10 ? C[slot] : K_FG;
 }
-static const char *const SLOT_TAG[] = {"SRC", "SHP", "MOD A", "MOD B", "FX 1", "FX 2", "AMP", "GLO", "LFO"};
+static const char *const SLOT_TAG[] = {"SRC", "SHP", "MOD A", "MOD B", "FX 1", "FX 2", "AMP", "GLO", "LFO", "FX 3"};
 /* the colour of a module (update 40: HOME's icon and its page agree) */
 static uint16_t id_colour(int id)
 {
@@ -183,7 +188,7 @@ static uint16_t page_colour(int pg)
     if (pg == PG_FLT) return K_C_FILTER;
     if (pg == PG_MATRIX) return K_C_KNOB;
     if (pg == PG_LFO) return mn.sub >= UI_LFO.npages + 3 ? K_C_GATE : K_C_LFO;
-    if (pg >= PG_SRC && pg <= PG_FX2 && page_mod(pg))
+    if (is_slot_pg(pg) && page_mod(pg))
         c = id_colour(page_mod(pg)->id);
     return c ? c : slot_colour(page_slot(pg));
 }
@@ -223,7 +228,7 @@ static int page_knob(const ui_mod_t *m, int sub, int pi)
  * outputs), twelve places, four shown at a time */
 #define MOD_ROWS 12
 #define CONN_VIS 4
-static int has_mod_page(int pg) { return pg == PG_AMP || pg == PG_OSC || pg == PG_FLT || (pg >= PG_SRC && pg <= PG_FX2 && page_mod(pg)); }
+static int has_mod_page(int pg) { return pg == PG_AMP || pg == PG_OSC || pg == PG_FLT || (is_slot_pg(pg) && page_mod(pg)); }
 /* the knobs' colours (12 Nov 2026, after Teenage Engineering's colour-linked encoders): K1 blue, K2 green, K3 white,
  * K4 orange, on a page's gauges and on the part of its picture each one moves, so the knob and what it changes on the
  * screen read as one */
@@ -309,8 +314,8 @@ static int dst_list(uint16_t *out)
     out[n++] = 0;
     out[n++] = 0 << 8 | 0;
     out[n++] = 0 << 8 | 1;
-    for (s = 0; s < 8; s++) {
-        int slot = s < 6 ? s : s == 6 ? RS_AMP : RS_LFO;
+    for (s = 0; s < 9; s++) {
+        int slot = s < 6 ? s : s == 6 ? RS_FX3 : s == 7 ? RS_AMP : RS_LFO;
         const ui_mod_t *m = slot == RS_AMP ? &UI_AMP : slot == RS_LFO ? &UI_LFO : slot >= 0 ? ui_mod(rc_patch.mod[slot]) : 0;
         if (!m)
             continue;
@@ -587,7 +592,7 @@ static void well(int pg, const ui_mod_t *m, uint16_t c)
     else if (pg == PG_FLT)
         vis_filter(rk_monitor(RS_GLO), c);
     else
-        vis_draw(slot, slot >= 0 && slot < 6 ? rc_patch.mod[slot] : 0, mn.sub, c);
+        vis_draw(slot, (slot >= 0 && slot < 6) || slot == RS_FX3 ? rc_patch.mod[slot] : 0, mn.sub, c);
     if (m && !is_fixed(pg) && pg != PG_OSC)
         cv_text(220 - text_w(&FONT_T, m->blurb), 2, &FONT_T, m->blurb, K_DIM);
     cv_blit(6, 34);
@@ -665,11 +670,11 @@ static int picture_first(int pg)              /* (13 Nov 2026: every page with a
         return mn.sub < UI_LFO.npages || is_gate_sub(pg);
     if (is_fixed(pg))
         return !(pg == PG_GLO && mn.sub == 5);
-    return pg == PG_AMP || pg == PG_OSC || pg == PG_FLT || (pg >= PG_SRC && pg <= PG_FX2 && page_mod(pg));
+    return pg == PG_AMP || pg == PG_OSC || pg == PG_FLT || (is_slot_pg(pg) && page_mod(pg));
 }
 static void big_well_h(int pg, const ui_mod_t *m, uint16_t c, int32_t wh)
 {
-    int slot = page_slot(pg), bnd, id = slot >= 0 && slot < 6 ? rc_patch.mod[slot] : 0, nb = (wh + 29) / 30;
+    int slot = page_slot(pg), bnd, id = (slot >= 0 && slot < 6) || slot == RS_FX3 ? rc_patch.mod[slot] : 0, nb = (wh + 29) / 30;
     int32_t x, i;
     vk_on = !is_fixed(pg) && m && mn.sub < m->npages;
     vk_m = m; vk_sub = mn.sub;
@@ -1270,6 +1275,7 @@ static void draw_param_page(int pg)
     }
     param_cells(pg);
     help(pg == PG_FLT ? "SELECT: PAGE  TAP: NEXT GROUP  ENV+K1: SWEEP" : pg == PG_OSC || pg == PG_AMP || pg == PG_LFO ? "SELECT: PAGE  K1-K4: VALUES  TAP: NEXT GROUP"
+         : is_fx_slot(page_slot(pg)) ? "SELECT: PAGE  TAP: NEXT  ALGO: SEND"
          : "SELECT: PAGE  TAP: NEXT GROUP  ALGO: MODULE");   /* (2.34: tap the button again for the next group) */
 }
 
@@ -1505,10 +1511,18 @@ static void rack_tile(int32_t x, const char *tag, int slot, uint16_t c, const ch
     const ui_mod_t *m = slot >= 0 ? ui_mod(rc_patch.mod[slot]) : 0;
     const char *name = slot >= 0 ? (m ? m->name : 0) : fixed;
     int lost = slot >= 0 && (rk_fm1_status(4) >> slot & 1);
+    int idle = is_fx_slot(slot) && (!rk_fx_active(slot) || rk_fx_bypass(slot));   /* (round 3) a rack effect at send 0, or off */
+    char lv[8];
     rrect(x, 0, 72, 36, name ? GREY(18) : K_WELL, 4);
-    icon(slot >= 0 ? (m ? module_icon(m->id) : IC_EMPTY) : ic, x + 5, 5, lost ? K_WARN : name ? c : K_FAINT);
+    icon(slot >= 0 ? (m ? module_icon(m->id) : IC_EMPTY) : ic, x + 5, 5, lost ? K_WARN : name && !idle ? c : K_FAINT);
     cv_text(x + 21, 4, &FONT_T, tag, c);
-    cv_text(x + 5, 20, &FONT_T, name ? name : "--", lost ? K_WARN : name ? K_FG : K_DIM);
+    cv_text(x + 5, 20, &FONT_T, name ? name : "--", lost ? K_WARN : name && !idle ? K_FG : K_DIM);
+    if (is_fx_slot(slot) && m) {              /* its send, at the right */
+        lv[0] = 0;
+        if (rk_fx_bypass(slot)) cat(lv, "OFF");
+        else int_text((int)(rk_get_param(slot, 3) * 100.0f + 0.5f), lv);
+        cv_text(x + 67 - text_w(&FONT_T, lv), 20, &FONT_T, lv, idle ? K_DIM : c);
+    }
 }
 
 static void draw_rack(void)
@@ -1538,9 +1552,9 @@ static void draw_rack(void)
     cv_text(8, 0, &FONT_T, "SHARED", K_DIM);
     cv_blit(0, 90);
     cv_begin(240, 40, K_BG);
-    rack_tile(6, "FX 1", RS_FX1, K_FX, 0, 0);
+    rack_tile(6, "FX 1", RS_FX1, K_FX, 0, 0);      /* (round 3) the fixed rack: CHORUS, DELAY, REVERB, then the output */
     rack_tile(84, "FX 2", RS_FX2, K_FX, 0, 0);
-    rack_tile(162, "OUT", -1, K_OK, "MASTER", IC_OUT);
+    rack_tile(162, "FX 3", RS_FX3, K_FX, 0, 0);
     rack_links();
     cv_blit(0, 104);
     cv_begin(240, 14, K_BG);
@@ -1559,7 +1573,7 @@ static void draw_rack(void)
 }
 
 /* ---------------------------------------------------------- the controls */
-static int is_slot_page(int pg) { return pg >= PG_SRC && pg <= PG_FX2; }
+static int is_slot_page(int pg) { return is_slot_pg(pg); }
 
 static void go(int pg)
 {
@@ -2064,7 +2078,31 @@ static void layer_toggle(int pi, const char *title)
     app_say(title, t);
     ui.redraw = 1;
 }
-/* Hold FX, then one tap: FX 1 off or on, two taps: FX 2 (14 Nov 2026). The engine skips it (no CPU) and keeps its
+/* (round 3) the send: how much of the rack's effect is heard (its MIX); 0 is unused (no time, no memory: raised from 0, the
+ * buffers are fitted when the knob rests, MEMORY FITTED) */
+static void fx_send_turn(int slot, int32_t e)
+{
+    const ui_mod_t *m = ui_mod(rc_patch.mod[slot]);
+    float old, v;
+    char t[16];
+    if (!m || m->nparams < 4)
+        return;
+    old = rk_get_param(slot, 3);
+    v = step(&m->p[3], old, e);
+    undo_note(UN_PARAM, slot, 3, old, 0, 0, 0);
+    rc_set_glide(slot, 3, v);
+    edited();
+    t[0] = 0;
+    if (v < 0.005f)
+        cat(t, "SEND OFF");
+    else {
+        int_text((int)(v * 100.0f + 0.5f), t);
+        cat(t, "% SEND");
+    }
+    app_say(m->name, t);
+    ui.redraw = 1;
+}
+/* Hold FX, then one tap: FX 1 off or on, two taps: FX 2 (14 Nov 2026); round 3: three taps FX 3 (REVERB). The engine skips it (no CPU) and keeps its
  * settings; a preset load turns both on again. Not saved with a preset. */
 #define FX_ARM_MS 2000u                       /* armed this long after FX is let go, waiting for the taps */
 static void fx_toggle(int slot)
@@ -2072,7 +2110,7 @@ static void fx_toggle(int slot)
     char t[32];
     int off = !rk_fx_bypass(slot);
     t[0] = 0;
-    cat(t, slot == RS_FX1 ? "FX 1 " : "FX 2 ");
+    cat(t, slot == RS_FX1 ? "FX 1 " : slot == RS_FX2 ? "FX 2 " : "FX 3 ");
     if (!rc_patch.mod[slot]) {
         cat(t, "IS EMPTY");
         app_say("FX ON/OFF", t);
@@ -2133,7 +2171,7 @@ static int menu_input(uint32_t press, uint32_t btn)
         }
         cp.oct_both = oc;
     }
-    static const uint8_t ENV_CYC[] = {PG_AMP, PG_FLT, PG_SHP}, LFO_CYC[] = {PG_LFO, PG_LFO | PB_GATE, PG_MODA, PG_MODB, PG_MSEQ, PG_MATRIX}, FX_CYC[] = {PG_FX1, PG_FX2, PG_JAM};
+    static const uint8_t ENV_CYC[] = {PG_AMP, PG_FLT, PG_SHP}, LFO_CYC[] = {PG_LFO, PG_LFO | PB_GATE, PG_MODA, PG_MODB, PG_MSEQ, PG_MATRIX}, FX_CYC[] = {PG_FX1, PG_FX2, PG_FX3, PG_JAM};
     static const uint8_t SRC_CYC[] = {PG_SRC, PG_OSC}, ARP_CYC[] = {PG_ARP}, SEL_CYC[] = {PG_SEL}, GLO_CYC[] = {PG_GLO};
     int32_t e;
     int k, both = (btn >> B_EDIT & 1u) && (btn >> B_SEL & 1u);
@@ -2220,11 +2258,17 @@ static int menu_input(uint32_t press, uint32_t btn)
     }
     /* FX (14 Nov 2026): a tap turns the page when let go; held, FX on/off is armed: then one tap FX 1, two taps FX 2 */
     if (press >> B_FX & 1u) {
-        if (mn.fx_arm) {
-            if (mn.fx_tap && plat_ms() - mn.fx_tap < EDIT_DOUBLE_MS) {
-                mn.fx_tap = mn.fx_arm = 0;
-                fx_toggle(RS_FX2);
+        if (mn.fx_arm) {                      /* (round 3) the taps counted: three is FX 3 at once; one or two when they stop */
+            if (mn.fx_tap && plat_ms() - mn.fx_tap < EDIT_DOUBLE_MS && mn.fx_ntap < 2) {
+                mn.fx_ntap++;
+                mn.fx_tap = ms_stamp();
+                if (mn.fx_ntap == 2) {
+                    mn.fx_tap = mn.fx_arm = 0;
+                    mn.fx_ntap = 0;
+                    fx_toggle(RS_FX3);
+                }
             } else {
+                mn.fx_ntap = 0;
                 mn.fx_tap = ms_stamp();
             }
         } else {
@@ -2238,7 +2282,7 @@ static int menu_input(uint32_t press, uint32_t btn)
         mn.fx_long = 1;
         mn.fx_second = 0;
         mn.fx_arm = ms_stamp();
-        app_say("FX ON/OFF", "TAP FX 1, TWO TAPS FX 2");
+        app_say("FX ON/OFF", "TAPS: 1 CHO 2 DLY 3 REV");
     }
     if (mn.fx_at && !(btn >> B_FX & 1u)) {
         if (!mn.fx_long && mn.fx_second) {    /* (update 28) a quick double tap: JAM on or off, back on the page the first tap left */
@@ -2250,15 +2294,17 @@ static int menu_input(uint32_t press, uint32_t btn)
         } else if (!mn.fx_long) {
             mn.fx_pg = mn.page;
             mn.fx_sub = mn.sub;
-            page_button(FX_CYC, 3);
+            page_button(FX_CYC, 4);
             mn.fx_dt = ms_stamp();            /* let go: a second tap may still come */
         } else
             mn.fx_arm = ms_stamp();       /* the wait for the taps starts when it's let go */
         mn.fx_at = 0;
     }
     if (mn.fx_tap && !(btn >> B_FX & 1u) && plat_ms() - mn.fx_tap >= EDIT_DOUBLE_MS) {
-        mn.fx_tap = mn.fx_arm = 0;            /* one tap and no second: FX 1 */
-        fx_toggle(RS_FX1);
+        int two = mn.fx_ntap == 1;            /* one tap and no second: FX 1; two and no third: FX 2 */
+        mn.fx_tap = mn.fx_arm = 0;
+        mn.fx_ntap = 0;
+        fx_toggle(two ? RS_FX2 : RS_FX1);
     }
     if (mn.fx_arm && !mn.fx_at && !mn.fx_tap && plat_ms() - mn.fx_arm >= FX_ARM_MS) {
         mn.fx_arm = 0;
@@ -2436,7 +2482,9 @@ static int menu_input(uint32_t press, uint32_t btn)
         mn.mtab = (mn.mtab + 1) % NHUB;
         ui.redraw = 1;
     }
-    if ((e = plat_enc(EN_ALGO)) != 0 && is_slot_page(mn.page)) {
+    if ((e = plat_enc(EN_ALGO)) != 0 && is_slot_page(mn.page) && is_fx_slot(page_slot(mn.page))) {
+        fx_send_turn(page_slot(mn.page), e);  /* (round 3) the rack's effects are fixed: ALGO is the send, from any of its pages */
+    } else if (e != 0 && is_slot_page(mn.page)) {
         int slot = page_slot(mn.page), n, i;
         const uint8_t *ch;
         choices(slot, &ch, &n);

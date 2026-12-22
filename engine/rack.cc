@@ -120,7 +120,14 @@ static const int FLT_SLOT = 1, FLT_P0 = 0, FLT_SWEEP = 23;   // the browser's en
 static const bool FLT_ALWAYS = false;
 #endif
 static const float FLT_SWEEP_SEMIS = 60.0f, FLT_WET_STEP = 0.05f * (BLOCK / 48.0f), FLT_TOP_SEMIS = 78.0f;
-enum Slot { S_SRC, S_SHP, S_MODA, S_MODB, S_FX1, S_FX2, S_AMP, S_GLO, S_LFO, NSLOT };
+// Round 3 (22 Dec 2026, after Josh: "share fx across all sounds"): the FIXED RACK. Every patch has the same three effects,
+// in this order: CHORUS (S_FX1), DELAY (S_FX2), REVERB (S_FX3); a patch sets how much of each it uses (each one's MIX, 0 =
+// not used: then it costs no time and, after fm1_fit, no memory). S_FX3 comes after S_LFO so the other slots keep their numbers
+// (routes, saves and presets name slots by number).
+enum Slot { S_SRC, S_SHP, S_MODA, S_MODB, S_FX1, S_FX2, S_AMP, S_GLO, S_LFO, S_FX3, NSLOT };
+static inline bool is_fx(int s) { return s == S_FX1 || s == S_FX2 || s == S_FX3; }
+static inline int fx_k(int s) { return s == S_FX3 ? 2 : s - S_FX1; }   // 0 chorus, 1 delay, 2 reverb
+static const int FX_SLOT[3] = {S_FX1, S_FX2, S_FX3};
 enum ModId { M_NONE = 0, M_PLAITS = 1, M_BRAIDS = 2, M_ELEMENTS = 3, M_GRAIN = 4, M_WAVE = 5 /* 2.48: Plaits' wavetable engine (Lite firmware only) */,
              M_RINGS = 10, M_WARPS = 11, M_FILTER = 12,
              M_PEAKS = 20, M_TIDES = 21, M_MARBLES = 22, M_GRIDS = 23, M_FUNC = 24,
@@ -204,10 +211,10 @@ static Route routes_[NROUTE];
 // the rest. Kept by set_route and init. Same result as scanning: an unrouted param sums nothing either way.
 static uint32_t routed_[NSLOT + 1];
 // The knob layer (17 Nov 2026): each of the 4 macros drives up to MK_N targets of its own, apart from the matrix rows.
-// A target: a parameter (slot -1..8, param 0..31) or, with slot MT_ROW, the depth of row `param`; its depth (1/100,
+// A target: a parameter (slot -1..9, param 0..31) or, with slot MT_ROW, the depth of row `param`; its depth (1/100,
 // signed), the window start..end of the knob's travel (percent) and a curve. Computed when a knob moves (glide_step),
 // never per sample; the offsets are added to the modulation sum.
-static const int MK_N = 8, MT_ROW = 9;
+static const int MK_N = 8, MT_ROW = 31;   // (round 3: was 9, which is now the rack's reverb slot S_FX3)
 struct MTgt { int8_t slot; uint8_t param; int8_t depth; uint8_t start, end, curve; };
 static MTgt mt_[4 * MK_N];
 static float mo_[4 * MK_N];          // each target's offset now (parameter span fractions; a row target: amount)
@@ -766,7 +773,7 @@ static inline bool jam_hit(int i, int slot, int param) {
   int s = jt_[2 * i];
   if (jt_[2 * i + 1] != param) return false;
   if (s == 255) return slot == -1;
-  if (s >= 30) return (slot == S_FX1 || slot == S_FX2) && mod_id_[slot] == s;
+  if (s >= 30) return is_fx(slot) && mod_id_[slot] == s;
   return s == slot;
 }
 static float jam_sum(int slot, int param) {
@@ -802,7 +809,7 @@ static void jam_routed_bits() {
     int s = jt_[2 * i], p = jt_[2 * i + 1];
     if (p >= 32) continue;
     if (s == 255) routed_[0] |= 1u << p;
-    else if (s >= 30) { for (int f = S_FX1; f <= S_FX2; ++f) if (mod_id_[f] == s) routed_[f + 1] |= 1u << p; }
+    else if (s >= 30) { for (int k = 0; k < 3; ++k) if (mod_id_[FX_SLOT[k]] == s) routed_[FX_SLOT[k] + 1] |= 1u << p; }
     else if (s < NSLOT) routed_[s + 1] |= 1u << p;
   }
 }
@@ -1015,14 +1022,14 @@ EXPORT void set_vintage(float a) { vintage_ = a; }
 // An effect slot switched off from the panel (FM-1, 14 Nov 2026: hold FX, then one tap FX 1, two taps FX 2): skipped,
 // so it costs nothing; its settings stay. Switched on again, its buffers are cleared first (at the next block), so no
 // old echo comes back. A preset load (init) switches both on.
-static volatile int fx_off_[2] = {0, 0}, fx_clear_[2] = {0, 0};
+static volatile int fx_off_[3] = {0, 0, 0}, fx_clear_[3] = {0, 0, 0};
 EXPORT void set_fx_bypass(int slot, int off) {
-  if (slot < S_FX1 || slot > S_FX2) return;
-  int k = slot - S_FX1;
+  if (!is_fx(slot)) return;
+  int k = fx_k(slot);
   if (!off && fx_off_[k]) fx_clear_[k] = 1;
   fx_off_[k] = off ? 1 : 0;
 }
-EXPORT int fx_bypass(int slot) { return slot >= S_FX1 && slot <= S_FX2 ? fx_off_[slot - S_FX1] : 0; }
+EXPORT int fx_bypass(int slot) { return is_fx(slot) ? fx_off_[fx_k(slot)] : 0; }
 EXPORT void set_legato(int on) { legato_ = on != 0; }
 EXPORT void set_route(int i, int src, int slot, int param, float amt, int via) {
   if (i < 0 || i >= NROUTE) return;
@@ -1098,15 +1105,18 @@ static size_t arena_used_ = 0;
 // pre-delay lines (a power of two), the shimmer's line, Rings' reverb (STR+VERB only). A parameter that a matrix row
 // can move counts at its full range, so nothing a patch can do outgrows its buffer.
 static int fit_dlen_ = DLEN, fit_pre_mask_ = 8191;
-static bool fit_shim_ = true, fit_rings_rev_ = true, fit_comb_ = true;   // (2.43: fit_comb_: SAW COMB's delay line, 16 KB a voice, only for a patch that can reach that shape)
+static bool fit_shim_ = true, fit_rings_rev_ = true, fit_comb_ = true, fit_rev_ = true, fit_cho_ = true, fit_dly_ = true;   // (round 3: fit_rev_, fit_cho_, fit_dly_: the rack's reverb, chorus and delay in use)   // (2.43: fit_comb_: SAW COMB's delay line, 16 KB a voice, only for a patch that can reach that shape)
 static uint8_t* comb_mem_ = nullptr;
 static void fm1_layout();
-static void fit_reset() { fit_dlen_ = DLEN; fit_pre_mask_ = 8191; fit_shim_ = true; fit_rings_rev_ = true; fit_comb_ = true; }
+static void fit_reset() { fit_dlen_ = DLEN; fit_pre_mask_ = 8191; fit_shim_ = true; fit_rings_rev_ = true; fit_comb_ = true; fit_rev_ = true; fit_cho_ = true; fit_dly_ = true; }
 static size_t carve(const int* eff, int nv, bool commit) {
   size_t at = 0;
   auto take = [&](size_t n) -> uint8_t* { at = (at + 15) & ~(size_t)15; uint8_t* p = arena_ + at; at += n; return p; };
-  for (int s = S_FX1; s <= S_FX2; ++s) {
-    int id = eff[s];
+  for (int k = 0; k < 3; ++k) {
+    int id = eff[FX_SLOT[k]];
+    if (id == M_REVERB && !fit_rev_) id = M_NONE;   // (the rack: an effect the patch does not use takes no memory)
+    if (id == M_CHORUS && !fit_cho_) id = M_NONE;
+    if (id == M_DELAY && !fit_dly_) id = M_NONE;
     if (id == M_REVERB) { uint8_t* a = take(32768); uint8_t* b = fit_shim_ ? take(8192) : nullptr;
                           size_t pl = (size_t)(fit_pre_mask_ + 1) * 2; uint8_t* c = take(pl); uint8_t* d = take(pl);
                           if (commit) { reverb_buf_ = (uint16_t*)a; shim_buf_ = (int16_t*)b; pre_buf_l_ = (int16_t*)c; pre_buf_r_ = (int16_t*)d; pre_mask_ = fit_pre_mask_; } }
@@ -1147,8 +1157,8 @@ static void fm1_layout() {
   const size_t cap = sizeof(arena_);
   int eff[NSLOT]; for (int s = 0; s < NSLOT; ++s) eff[s] = req_[s];
   dropped_ = 0;
-  if (carve(eff, 0, false) > cap && eff[S_FX2]) { eff[S_FX2] = 0; dropped_ |= 1 << S_FX2; }
-  if (carve(eff, 0, false) > cap && eff[S_FX1]) { eff[S_FX1] = 0; dropped_ |= 1 << S_FX1; }
+  for (int k = 2; k >= 0; --k)   // (no room even for the effects: the reverb goes first, then the delay, then the chorus)
+    if (carve(eff, 0, false) > cap && eff[FX_SLOT[k]]) { eff[FX_SLOT[k]] = 0; dropped_ |= 1 << FX_SLOT[k]; }
   int nv = MAXV;
   while (nv > 0 && carve(eff, nv, false) > cap) --nv;
   if (nv == 0 && eff[S_SHP]) { eff[S_SHP] = 0; dropped_ |= 1 << S_SHP; nv = MAXV; while (nv > 0 && carve(eff, nv, false) > cap) --nv; }
@@ -1180,12 +1190,12 @@ static void fm1_layout() {
     if (eff[S_SHP] == M_WARPS) new (&warps_[i]) warps::Modulator();
 #endif
   }
-  mod_id_[S_SRC] = eff[S_SRC]; mod_id_[S_SHP] = eff[S_SHP]; mod_id_[S_FX1] = eff[S_FX1]; mod_id_[S_FX2] = eff[S_FX2];
+  mod_id_[S_SRC] = eff[S_SRC]; mod_id_[S_SHP] = eff[S_SHP]; mod_id_[S_FX1] = eff[S_FX1]; mod_id_[S_FX2] = eff[S_FX2]; mod_id_[S_FX3] = eff[S_FX3];
 #ifdef RACK_WITH_GRAIN
   if (eff[S_SRC] == M_GRAIN) grain_fill_test();
 #endif
   reset_voice_modules(S_SRC); reset_voice_modules(S_SHP);
-  init_fx(eff[S_FX1]); init_fx(eff[S_FX2]);
+  for (int k = 0; k < 3; ++k) { int e = eff[FX_SLOT[k]]; init_fx((e == M_REVERB && !fit_rev_) || (e == M_CHORUS && !fit_cho_) || (e == M_DELAY && !fit_dly_) ? M_NONE : e); }
   int n = want_voices_ < nalloc_ ? want_voices_ : nalloc_; if (n < 1) n = 1;
   for (int i = n; i < MAXV; ++i) { vs_[i].gate = false; vs_[i].active = false; vs_[i].stage = 0; vs_[i].env = 0; }
   nvoices_ = n; shrink_to_ = 0;
@@ -1193,10 +1203,21 @@ static void fm1_layout() {
 // After a patch has loaded (its modules, parameters and routes): size the big buffers to what it can use and lay the
 // arena out again, so the room left goes to voices. The sound is the same, sample for sample, as with the full sizes.
 static bool routed(int slot, int param) { return (routed_[slot + 1] >> param & 1u) != 0; }
+// (round 3) a rack effect the patch uses: its MIX above 0, or something that can move its MIX
+static bool fx_live(int s) { return base_[s][3] > 0.0001f || routed(s, 3); }
+// (round 3) the screens: is the rack's effect in this slot heard (its MIX above 0, or a route on it)?
+EXPORT int fx_active(int slot) { return is_fx(slot) && fx_live(slot) ? 1 : 0; }
 static void fm1_fit_calc() {
   static const float beats[] = { 0.25f, 0.5f, 0.75f, 1.0f, 2.0f, 1.0f / 3.0f, 2.0f / 3.0f, 1.5f, 3.0f };
   int dl = 0, pre = 0; bool shim = false, rrev = false;
-  for (int s = S_FX1; s <= S_FX2; ++s) {
+  bool rev = false, cho = false, dly = false;
+  for (int k = 0; k < 3; ++k) {
+    const int s = FX_SLOT[k];
+    if (req_[s] == M_CHORUS && fx_live(s)) cho = true;
+    if (req_[s] == M_REVERB && fx_live(s)) rev = true;
+    if (req_[s] == M_DELAY && !fx_live(s)) continue;   // (the rack's delay unused: no line at all)
+    if (req_[s] == M_DELAY) dly = true;
+    if (req_[s] == M_REVERB && !fx_live(s)) continue;
     if (req_[s] == M_DELAY) {
       int need;
       if (routed(s, 0) || routed(s, 9) || routed(s, 10) || routed(S_GLO, 0)) need = DLEN;   // its time can move
@@ -1220,7 +1241,7 @@ static void fm1_fit_calc() {
   bool comb = false;   // 2.43: SAW COMB reachable (the shape set to it, or a route, macro or knob that can move the shape)
   if (req_[S_SRC] == M_BRAIDS && (routed(S_SRC, 0) || list_norm(M_BRAIDS, PI(S_SRC, 0, 0)) == braids::MACRO_OSC_SHAPE_SAW_COMB)) comb = true;
   int mask = 63; while (mask < pre) mask = mask * 2 + 1;
-  fit_dlen_ = dl ? dl : DLEN; fit_pre_mask_ = mask; fit_shim_ = shim; fit_rings_rev_ = rrev; fit_comb_ = comb;
+  fit_dlen_ = dl ? dl : DLEN; fit_pre_mask_ = mask; fit_shim_ = shim; fit_rings_rev_ = rrev; fit_comb_ = comb; fit_rev_ = rev; fit_cho_ = cho; fit_dly_ = dly;
 }
 EXPORT void fm1_fit() {
   fm1_fit_calc();
@@ -1231,10 +1252,10 @@ EXPORT void fm1_fit() {
 // 1 when the parameters and routes now reach past what fm1_fit sized (a longer delay, more pre-delay, SHIMMER,
 // STR+VERB): the platform then fits again, between renders
 EXPORT int fm1_fit_needed() {
-  int dl = fit_dlen_, mask = fit_pre_mask_; bool shim = fit_shim_, rrev = fit_rings_rev_, comb = fit_comb_;
+  int dl = fit_dlen_, mask = fit_pre_mask_; bool shim = fit_shim_, rrev = fit_rings_rev_, comb = fit_comb_, rev = fit_rev_, cho = fit_cho_, dly = fit_dly_;
   fm1_fit_calc();
-  bool more = fit_dlen_ > dl || fit_pre_mask_ > mask || (fit_shim_ && !shim) || (fit_rings_rev_ && !rrev) || (fit_comb_ && !comb);
-  fit_dlen_ = dl; fit_pre_mask_ = mask; fit_shim_ = shim; fit_rings_rev_ = rrev; fit_comb_ = comb;
+  bool more = (fit_dly_ && fit_dlen_ > dl) || fit_pre_mask_ > mask || (fit_shim_ && !shim) || (fit_rings_rev_ && !rrev) || (fit_comb_ && !comb) || (fit_rev_ && !rev) || (fit_cho_ && !cho) || (fit_dly_ && !dly);
+  fit_dlen_ = dl; fit_pre_mask_ = mask; fit_shim_ = shim; fit_rings_rev_ = rrev; fit_comb_ = comb; fit_rev_ = rev; fit_cho_ = cho; fit_dly_ = dly;
   return more ? 1 : 0;
 }
 // what the platform layer shows: 0 arena bytes used, 1 arena size, 2 voices that fit, 3 voices playing,
@@ -1272,8 +1293,9 @@ EXPORT void set_module(int slot, int id) {
   // FM1 Phase 2 has no Plaits (14 Nov 2026): a source that asks for it (a user preset saved before) plays Braids
   if (slot == S_SRC && id == M_PLAITS) id = M_BRAIDS;
 #endif
+  if (is_fx(slot)) id = slot == S_FX1 ? M_CHORUS : slot == S_FX2 ? M_DELAY : M_REVERB;   // (round 3: the rack's slots hold their own effect, whatever is asked)
 #ifdef RACK_FM1
-  if (slot == S_SRC || slot == S_SHP || slot == S_FX1 || slot == S_FX2) { if (req_[slot] == id) return; req_[slot] = id; fm1_layout(); return; }
+  if (slot == S_SRC || slot == S_SHP || is_fx(slot)) { if (req_[slot] == id) return; req_[slot] = id; fm1_layout(); return; }
 #endif
   if (mod_id_[slot] == id) return;
   mod_id_[slot] = id;
@@ -1293,7 +1315,7 @@ EXPORT void set_module(int slot, int id) {
     memset(&func_[k], 0, sizeof(func_[k]));
     mod_out_[k * 2] = mod_out_[k * 2 + 1] = 0.0f;
   }
-  if (slot == S_FX1 || slot == S_FX2) init_fx(id);
+  if (is_fx(slot)) init_fx(id);
 }
 
 #ifdef RACK_FM1
@@ -1388,7 +1410,7 @@ EXPORT void init() {
   fit_reset();
 #endif
   mono_n_ = 0;   // a preset load forgets the keys held (a stale list kept a mono note on after its key went up)
-  fx_off_[0] = fx_off_[1] = 0; fx_clear_[0] = fx_clear_[1] = 0;
+  fx_off_[0] = fx_off_[1] = fx_off_[2] = 0; fx_clear_[0] = fx_clear_[1] = fx_clear_[2] = 0;
   memset(base_, 0, sizeof(base_));
   memset(tgt_, 0, sizeof(tgt_)); memset(glide_, 0, sizeof(glide_)); memset(macro_gl_, 0, sizeof(macro_gl_));
   blk_pos_ = BLOCK; memset(blk_l_, 0, sizeof(blk_l_)); memset(blk_r_, 0, sizeof(blk_r_));
@@ -2706,7 +2728,11 @@ RAM_FN static void chorus_k(float* l, float* r, float base, float dbs, float dep
 }
 static void run_fx(int slot, float* l, float* r) {
   int id = mod_id_[slot];
-  if (fx_off_[slot - S_FX1]) return;   // switched off from the panel (set_fx_bypass)
+  if (fx_off_[fx_k(slot)]) return;   // switched off from the panel (set_fx_bypass)
+#ifdef RACK_FM1
+  if (!fx_live(slot)) return;          // (round 3) a rack effect the patch does not use: no time spent
+  if ((id == M_REVERB && !fit_rev_) || (id == M_CHORUS && !fit_cho_) || (id == M_DELAY && !fit_dly_)) return;   // (its memory not laid out yet: fm1_fit runs before it is heard)
+#endif
   if (id == M_REVERB) {
     int type = PI(slot, 4, 0);                     // 0 PLATE, 1 HALL, 2 SHIMMER
     float mix = P(slot, 3, 0), width = P(slot, 8, 0), duck = P(slot, 9, 0);
@@ -2989,13 +3015,18 @@ static void process_block_() {
   memset(blk_l_, 0, sizeof(blk_l_)); memset(blk_r_, 0, sizeof(blk_r_));
 #ifdef RACK_FM1
   if (mod_id_[S_SHP] == M_RINGS) { memset(rings_in_, 0, sizeof(rings_in_)); rings_dry_g_ = 1.0f - P(S_SHP, 6, 0); }
-  for (int k = 0; k < 2; ++k)   // an effect switched on again: its buffers cleared (set_fx_bypass)
+  for (int k = 0; k < 3; ++k)   // an effect switched on again: its buffers cleared (set_fx_bypass)
     if (fx_clear_[k]) {
-      fx_clear_[k] = 0; init_fx(mod_id_[S_FX1 + k]);
-      if (mod_id_[S_FX1 + k] == M_REVERB) { memset(rv_wet_l_, 0, sizeof(rv_wet_l_)); memset(rv_wet_r_, 0, sizeof(rv_wet_r_)); }
+      fx_clear_[k] = 0;
+      { int e = mod_id_[FX_SLOT[k]];   // (round 3) only what has its memory laid out
+#ifdef RACK_FM1
+        if ((e == M_REVERB && !fit_rev_) || (e == M_CHORUS && !fit_cho_) || (e == M_DELAY && !fit_dly_)) e = M_NONE;
+#endif
+        init_fx(e); }
+      if (mod_id_[FX_SLOT[k]] == M_REVERB) { memset(rv_wet_l_, 0, sizeof(rv_wet_l_)); memset(rv_wet_r_, 0, sizeof(rv_wet_r_)); }
     }
-  rv_early_ = (mod_id_[S_FX1] == M_REVERB) != (mod_id_[S_FX2] == M_REVERB) ? (mod_id_[S_FX1] == M_REVERB ? S_FX1 : S_FX2) : -1;
-  if (rv_early_ >= 0 && fx_off_[rv_early_ - S_FX1]) rv_early_ = -1;   // switched off: not run a block behind either
+  // (round 3) the rack's reverb, last in the chain, runs a block behind when the patch uses it and it is switched on
+  rv_early_ = mod_id_[S_FX3] == M_REVERB && fit_rev_ && fx_live(S_FX3) && !fx_off_[2] ? S_FX3 : -1;
   rv_post_ = 0;
   render_voices();
   if (mod_id_[S_SHP] == M_RINGS) {   // this block's excitation and strums, for Rings next block
@@ -3009,6 +3040,7 @@ static void process_block_() {
 #endif
   run_fx(S_FX1, blk_l_, blk_r_);
   run_fx(S_FX2, blk_l_, blk_r_);
+  run_fx(S_FX3, blk_l_, blk_r_);
   run_master(blk_l_, blk_r_, master_ * 0.9f);   // (the master gain and the soft clip are inside it, 2.36)
 #ifdef RACK_FM1
   rv_join();

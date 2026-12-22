@@ -129,13 +129,16 @@ expect jam_moves 1
 key 17 up
 wait 1500
 expect jam_level_off 0
-# the JAM page in the FX menu: FX taps go FX 1, FX 2, then JAM (2.34: a tap is a group, one tap each)
+# the JAM page in the FX menu: FX taps go FX 1, FX 2, FX 3 (round 3), then JAM (2.34: a tap is a group, one tap each)
 tap FX
 wait 500
 expect page 6
 tap FX
 wait 500
 expect page 7
+tap FX
+wait 500
+expect page 19
 tap FX
 wait 500
 expect page 18
@@ -256,3 +259,24 @@ said FX 1
 tap FX
 wait 600
 expect page 7
+# (round 3) hold FX, then three quick taps: FX 3, the rack's REVERB, off; again: on
+press FX
+wait 800
+release FX
+wait 200
+tap FX
+wait 100
+tap FX
+wait 100
+tap FX
+wait 300
+said FX 3 REVERB
+press FX
+wait 800
+release FX
+wait 200
+tap FX
+wait 100
+tap FX
+wait 500
+said FX 2 DELAY

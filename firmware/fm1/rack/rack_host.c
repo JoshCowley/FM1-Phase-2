@@ -411,7 +411,7 @@ int main(int argc, char **argv)
             rk_set_macro(0, 0.5f);
             rk_render(48);
             a = rk_eff_param(0, 0);
-            rk_set_macro_target(0, 0, 9, 0, 50, 0, 100, 0);
+            rk_set_macro_target(0, 0, 31, 0, 50, 0, 100, 0);   /* (round 3: row targets are slot 31; 9 is FX 3) */
             rk_render(48);
             b = rk_eff_param(0, 0);
             if (fabsf(a - 0.2f) > 1e-5f || fabsf(b - 0.45f) > 1e-5f) { bad_t++; printf("8 row depth: %g then %g, want 0.2 then 0.45\n", a, b); }

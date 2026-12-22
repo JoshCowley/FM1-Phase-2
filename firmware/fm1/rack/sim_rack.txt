@@ -1,0 +1,48 @@
+# sim_rack (round 3, 22 Dec 2026): the FIXED RACK. FX 1 CHORUS, FX 2 DELAY, FX 3 REVERB are always there; a preset sets each
+# one's send (MIX). The RACK page shows the three with their sends; FX taps go FX 1, FX 2, FX 3, JAM; on an effect's page ALGO
+# turns its send (no picker); a send raised from 0 has its memory fitted when the knob rests.
+# Page numbers: 0 HOME, 1 RACK, 6 FX 1, 7 FX 2, 18 JAM, 19 FX 3.
+listen
+wait 500
+turn PRESET 1
+wait 1200
+tap HOME
+wait 400
+expect page 1
+shot rack_page.png
+tap HOME
+wait 400
+tap FX
+wait 500
+expect page 6
+shot rack_fx1.png
+tap FX
+wait 500
+expect page 7
+shot rack_fx2_unused.png
+# MELLOW TINE leaves the delay unused (send 0: no memory, no time); raised, the delay is fitted once the knob rests
+turn ALGO 25
+wait 900
+said MEMORY FITTED
+shot rack_fx2_raised.png
+turn ALGO -25
+wait 600
+said DELAY
+tap FX
+wait 500
+expect page 19
+shot rack_fx3.png
+turn ALGO 3
+wait 300
+said REVERB
+key w0 down 100
+wait 800
+key w0 up
+wait 600
+shot rack_fx3_playing.png
+tap HOME
+wait 400
+tap HOME
+wait 400
+expect page 1
+shot rack_page_after.png

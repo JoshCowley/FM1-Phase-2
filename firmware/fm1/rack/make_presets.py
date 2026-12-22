@@ -29,6 +29,7 @@ OPS = {"set_module": (1, 2, 0), "set_param": (2, 2, 1), "set_meta": (3, 2, 3), "
        "set_macro_target": (12, 8, 0)}      # (the knob layer: k, entry, slot, param, depth %, start %, end %, curve: all small numbers)
 KEYLEN = {"set_module": 1, "set_param": 2, "set_meta": 2, "set_route": 1, "set_macro": 1, "set_master": 0,
           "set_master_fx": 0, "set_legato": 0, "set_vintage": 0, "set_ext_slew": 1, "set_tune": 1, "set_macro_target": 2}
+MOD_SLOTS = (0, 1, 2, 3, 4, 5, 9)   # the module slots (round 3: 9 is FX 3, the rack's reverb; 6-8 are AMP, GLO, LFO)
 CATS = ["INIT", "BASS", "LEAD", "PAD", "KEYS", "FX", "OTHER"]
 
 
@@ -38,7 +39,7 @@ def differs(init, k, c):
     load with the full calls sample by sample. (The OSC's parameters, AMP 24-30, start from osc_defaults, not 0: kept.)"""
     if k in init:
         return init[k] != c
-    return not (c[0] == "set_param" and 0 <= int(c[1]) < 6 and float(c[3]) == 0.0)
+    return not (c[0] == "set_param" and int(c[1]) in MOD_SLOTS and float(c[3]) == 0.0)
 
 
 def final_state(calls):
@@ -95,7 +96,7 @@ def meta_table(data):
             if c[0] == "set_module":
                 mods[c[1]] = c[2]
             elif c[0] == "set_meta":
-                key = 100 + c[1] if c[1] >= 6 else mods.get(c[1], 0)
+                key = mods.get(c[1], 0) if c[1] in MOD_SLOTS else 100 + c[1]
                 v = tuple(c[3:6])
                 if tab.setdefault(key, {}).setdefault(c[2], v) != v:
                     raise SystemExit(f"make_presets: {key} param {c[2]} has two ranges")
@@ -148,7 +149,7 @@ def macro_test_header(init):
     p = p[0]
     st = {k: c for k, c in final_state(p["calls"]).items() if c[0] != "set_meta"}
     mods = {c[1]: c[2] for c in p["calls"] if c[0] == "set_module"}
-    ops = [["set_module", s, mods.get(s, 0)] for s in range(6)] + [c for k, c in st.items() if c[0] != "set_module" and differs(init, k, c)]
+    ops = [["set_module", s, mods.get(s, 0)] for s in MOD_SLOTS] + [c for k, c in st.items() if c[0] != "set_module" and differs(init, k, c)]
     n = len(FLOATS)
     blob = b"".join(pack(c) for c in ops)
     if len(FLOATS) != n:
@@ -230,7 +231,7 @@ def main():
             ops = list(st.values())
         else:
             mods = {c[1]: c[2] for c in p["calls"] if c[0] == "set_module"}
-            ops = [["set_module", s, mods.get(s, 0)] for s in range(6)]
+            ops = [["set_module", s, mods.get(s, 0)] for s in MOD_SLOTS]
             ops += [c for k, c in st.items() if c[0] != "set_module" and differs(init, k, c)]
             missing = [k for k in init if k not in st and k[0] not in ("set_module", "set_meta")]
             if missing:

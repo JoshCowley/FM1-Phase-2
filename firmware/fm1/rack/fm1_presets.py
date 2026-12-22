@@ -23,7 +23,46 @@ MT = TESTS / "presets-macrotest-calls.json"
 
 MID = {"PLAITS": 1, "BRAIDS": 2, "WAVE": 5, "ELEMENTS": 3, "RINGS": 10, "WARPS": 11, "FILTER": 12, "PEAKS": 20, "TIDES": 21,
        "MARBLES": 22, "GRIDS": 23, "FUNC": 24, "DELAY": 31, "REVERB": 32, "CHORUS": 33}
-SLOTS = [("SRC", "SRC"), ("SHP", "SHP"), ("MODA", "MOD A"), ("MODB", "MOD B"), ("FX1", "FX 1"), ("FX2", "FX 2")]
+SLOTS = [("SRC", "SRC"), ("SHP", "SHP"), ("MODA", "MOD A"), ("MODB", "MOD B"), ("FX1", "FX 1"), ("FX2", "FX 2"), ("FX3", "FX 3")]
+SLOT_NUM = [0, 1, 2, 3, 4, 5, 9]                # (round 3: the rack's reverb, FX 3, is the engine's slot 9, after LFO)
+# Round 3 (22 Dec 2026): the FIXED RACK. Every preset has CHORUS in FX 1, DELAY in FX 2 and REVERB in FX 3; a preset written
+# with two free effect slots is moved onto it here: each effect to its own place (its settings and every route, LFO target and
+# knob target that names it go with it), the rack's other effects at MIX 0 (unused: no time and no memory on the FM-1)
+RACK = {"CHORUS": "FX1", "DELAY": "FX2", "REVERB": "FX3"}
+
+
+def rack_convert(pr):
+    import copy
+    q = copy.deepcopy(pr)
+    slots, p = dict(q.get("slots", {})), dict(q.get("p", {}))
+    if slots.get("FX3") == "REVERB" and slots.get("FX1") == "CHORUS" and slots.get("FX2") == "DELAY":
+        return q                                # (written for the rack already)
+    ren, newp = {}, {k: v for k, v in p.items() if k not in ("FX1", "FX2", "FX3")}
+    for sid in ("FX1", "FX2"):
+        mod = slots.get(sid)
+        if mod in RACK:
+            if RACK[mod] in newp:
+                raise SystemExit(f"fm1_presets: {pr['name']}: two {mod}s; the rack has one")
+            ren[f"FX {sid[-1]}."] = f"FX {RACK[mod][-1]}."
+            newp[RACK[mod]] = dict(p.get(sid, {}))
+        elif mod:
+            raise SystemExit(f"fm1_presets: {pr['name']}: {mod} is no effect of the rack")
+    for mod, sid in RACK.items():
+        slots[sid] = mod
+        newp.setdefault(sid, {"MIX": 0.0})
+    q["slots"], q["p"] = slots, newp
+
+    def rn(d):
+        for a, b in ren.items():
+            if isinstance(d, str) and d.startswith(a):
+                return b + d[len(a):]
+        return d
+    q["matrix"] = [[r[0], rn(r[1]), *r[2:]] for r in q.get("matrix", [])]
+    if q.get("lfo_tgt"):
+        q["lfo_tgt"] = [None if t is None else (rn(t[0]), *t[1:]) for t in q["lfo_tgt"]]
+    if q.get("mtgt"):
+        q["mtgt"] = [[t[0], rn(t[1]), *t[2:]] for t in q["mtgt"]]
+    return q
 BUILT_SRC = ["—", "M1", "M2", "M3", "M4", "VELO", "KEY TRK", "RANDOM", "AMP ENV"]
 EXTRA_SRC = ["LFO 1", "LFO 2", "LFO 3", "MOD ENV", "SEQ 1", "SEQ 2", "SEQ 3", "SEQ 4", "WHEEL", "PRESS"]
 A_MODE, A_VINTAGE = 11, 13
@@ -112,17 +151,17 @@ def calls_for(pr, D, tail):
             if mod:
                 j = next((i for i, p in enumerate(flat(M[mod])) if name in (f"{sname}.{p['l']}", f"{sname}.{p.get('alias')}")), -1)
                 if j >= 0:
-                    return [si, j]
+                    return [SLOT_NUM[si], j]
         return None
 
     calls = []
     for si, (sid, _) in enumerate(SLOTS):
         name, v = rack[sid]
-        calls.append(["set_module", si, MID[name] if name else 0])
+        calls.append(["set_module", SLOT_NUM[si], MID[name] if name else 0])
         if name:
             for pi, p in enumerate(flat(M[name])):
-                calls.append(["set_meta", si, pi, *meta(p)])
-                calls.append(["set_param", si, pi, v[pi]])
+                calls.append(["set_meta", SLOT_NUM[si], pi, *meta(p)])
+                calls.append(["set_param", SLOT_NUM[si], pi, v[pi]])
     for pi, p in enumerate(flat(AMP)):
         calls.append(["set_meta", 6, pi, *meta(p)])
         calls.append(["set_param", 6, pi, amp[pi]])
@@ -153,7 +192,7 @@ def calls_for(pr, D, tail):
     used = [0] * 4
     for k, dst, depth, start, end, cv in pr.get("mtgt", []):
         if dst.startswith("ROW "):
-            d = [9, int(dst[4:]) - 1]
+            d = [31, int(dst[4:]) - 1]           # (round 3: the knob layer's row targets are slot 31, MT_ROW; 9 is FX 3 now)
         else:
             d = dst_ix(dst)
         if d is None or not 1 <= k <= 4 or used[k - 1] >= 8 or cv not in MCURVES:
@@ -208,7 +247,7 @@ def main():
     from presets_bank45 import bank45           # update 24: the factory bank is INIT and 45 (presets_bank45.py), taken from the older lists
     bank = bank45(out_presets)
     for pr in bank:
-        c = calls_for(pr, D, tail)
+        c = calls_for(rack_convert(pr), D, tail)
         c["fm1"] = {k: pr[k] for k in ("fm1_voices", "osc", "bank", "cat") if k in pr}
         if "bank45" in pr:
             c["fm1"]["mnames"] = pr["bank45"]["labels"]
@@ -226,7 +265,7 @@ def main():
     OUT.write_text(json.dumps(out))
     print(f"{OUT.name}: {len(out)} presets")
     from presets_fm1 import macro_test         # not a factory preset: make_presets.py packs it for rack_host's check 8 only
-    MT.write_text(json.dumps([calls_for(macro_test(bank + out_presets), D, tail)]))   # (13 Dec 2026: the factory bank first, so the test is built on one of its presets)
+    MT.write_text(json.dumps([calls_for(rack_convert(macro_test(bank + out_presets)), D, tail)]))   # (13 Dec 2026: the factory bank first, so the test is built on one of its presets)
     print(f"{MT.name}: 1 test preset")
 
 

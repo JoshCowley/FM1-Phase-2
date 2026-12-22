@@ -388,7 +388,7 @@ static int pic_scene(int pg)
     }
     if (pg == PG_FLT)                         /* the filter's own page (update 26): its picture, on GLO's parameters */
         return mn.pick || is_mod_sub(pg) ? -1 : SC_FILTER;
-    if (pg < PG_SRC || pg > PG_FX2)
+    if (!is_slot_pg(pg))
         return -1;
     m = page_mod(pg);
     if (!m || mn.pick || is_mod_sub(pg))

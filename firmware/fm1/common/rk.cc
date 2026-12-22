@@ -34,6 +34,7 @@ void rk_set_legato(int on) { set_legato(on); }
 void rk_set_vintage(float v) { set_vintage(v); }
 void rk_set_fx_bypass(int slot, int off) { set_fx_bypass(slot, off); }
 int rk_fx_bypass(int slot) { return fx_bypass(slot); }
+int rk_fx_active(int slot) { return fx_active(slot); }
 void rk_set_ext_slew(int i, float s) { set_ext_slew(i, s); }
 void rk_set_ext(int i, float v) { set_ext(i, v); }
 void rk_set_tune(int note, float semis) { set_tune(note, semis); }

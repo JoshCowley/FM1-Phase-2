@@ -1,7 +1,7 @@
 # sim_groups (2.34, after Josh): tap again = the next GROUP of pages; SELECT = the next page inside the group. Gestures from HOME to each place,
 # with the pause between taps longer than the 0.3 s double-tap window (a quicker second tap is a double tap: FX = JAM on / off, LFO = MATRIX).
 # Gestures (2.33 -> 2.34): FILTER 8 -> 2, GATE PATTERN 12 -> 2, DRUM grid 7 -> 2, JAM page 7 -> 3, SAVE page 1 -> 1, preset change 1 -> 1.
-# Page numbers (menus.c PG_*): 0 HOME, 2 SRC, 3 SHP, 4 MOD A, 5 MOD B, 6 FX 1, 7 FX 2, 8 AMP, 9 LFO, 10 MATRIX, 14 OSC, 15 SEQ, 16 MSEQ, 17 FILTER, 18 JAM.
+# Page numbers (menus.c PG_*): 0 HOME, 2 SRC, 3 SHP, 4 MOD A, 5 MOD B, 6 FX 1, 7 FX 2, 8 AMP, 9 LFO, 10 MATRIX, 14 OSC, 15 SEQ, 16 MSEQ, 17 FILTER, 18 JAM, 19 FX 3.
 listen
 wait 500
 expect page 0
@@ -80,13 +80,16 @@ wait 450
 expect page 10
 tap HOME
 wait 400
-# FX: FX 1, FX 2, JAM (three taps); the quick double tap is still JAM on / off, from the page you were on
+# FX: FX 1, FX 2, FX 3 (round 3: the rack's REVERB, page 19), JAM (four taps); the quick double tap is still JAM on / off, from the page you were on
 tap FX
 wait 400
 expect page 6
 tap FX
 wait 400
 expect page 7
+tap FX
+wait 400
+expect page 19
 tap FX
 wait 400
 expect page 18

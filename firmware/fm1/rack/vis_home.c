@@ -145,7 +145,7 @@ static int32_t h2_is = 32;                    /* the icon size being drawn: 32, 
 #define S(n) ((n) * h2_is / 24)               /* a length in the 24 px icon's grid, in the size drawn */
 typedef struct { int16_t x; uint16_t col; uint8_t hi, act, feed, flag, slot, p, q; int8_t v; } h2_t;   /* (update 41 step 3) v, p, q: what the icon shows moving: the source's value, a stage's own settings; see h2_icon_live */   /* flag: 1 lost (no room), 2 off (bypassed); slot: a stage's engine slot, a mods tile's kind */
 static struct {
-    h2_t st[5], md[8];                        /* the path's stages, the mods row's tiles (the drums last) */
+    h2_t st[6], md[8];                        /* (round 3: six stages: SRC, RINGS, FILTER and the rack's three effects in use) */                        /* the path's stages, the mods row's tiles (the drums last) */
     uint8_t ns, nm, drum, ea[HI_N];           /* counts; the drum tile's index (255: none); each icon's eased activity */
     int16_t py, sy, jx, mw, echo;             /* the path's top row, the scope's top row, the drums' joining column, the mods' tile width, the delay echo's shift (px) */
     float lev, ph, ph2;                       /* the output's level; the dots' phase (px), the pulses' phase */
@@ -158,8 +158,8 @@ static struct {
     uint32_t nk, nt_at;                       /* the notes band: the keys lit (bit k: key k), and when something last sounded */
     char nname[20], ntext[40];                /* the chord's name and the notes' names, made again when the notes change */
     uint32_t nsig;
-    float eaf[HI_N], stv[5][2], mdv[8][2], mda[8], nkf[32];   /* (update 45) smoothed: the icons' activity, the tiles' values (p: 0..255, v: -127..127), the mods tiles' activity, the keys' glow */
-    uint8_t sthi[5], mdhi[8], mdok;           /* the icon each smoothed tile value belongs to (a new one starts there, not from the old one's value) */
+    float eaf[HI_N], stv[6][2], mdv[8][2], mda[8], nkf[32];   /* (update 45) smoothed: the icons' activity, the tiles' values (p: 0..255, v: -127..127), the mods tiles' activity, the keys' glow */
+    uint8_t sthi[6], mdhi[8], mdok;           /* the icon each smoothed tile value belongs to (a new one starts there, not from the old one's value) */
     uint32_t dt;                              /* this frame's ms: the one-pole filters and the sub-pixel positions run on it, not on the frame count */
     int16_t scy[228];                         /* the scope's main trace as drawn, 1/8 px */
     uint8_t scok;
@@ -198,7 +198,7 @@ static void home_reset(void)
     int i;
     for (i = 0; i < HI_N; i++) h2.ea[i] = 0, h2.eaf[i] = 0.0f;
     for (i = 0; i < 32; i++) h2.nkf[i] = 0.0f;
-    for (i = 0; i < 5; i++) h2.sthi[i] = 255;
+    for (i = 0; i < 6; i++) h2.sthi[i] = 255;
     for (i = 0; i < 8; i++) h2.mdhi[i] = 255, h2.mda[i] = 0.0f;
     h2.scok = 0;
     h2.lev = 0.0f;
@@ -261,10 +261,12 @@ static const float *home_frame(uint32_t dt)
         if (mon[16 + i] > env) env = mon[16 + i];
     /* the path */
     h2.ns = 0;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 6; i++) {
         h2_t *s;
-        int slot = i == 0 ? RS_SRC : i == 1 ? RS_SHP : i == 2 ? RS_GLO : i == 3 ? RS_FX1 : RS_FX2, id = i == 2 ? 12 : rc_patch.mod[slot], hi;
+        int slot = i == 0 ? RS_SRC : i == 1 ? RS_SHP : i == 2 ? RS_GLO : i == 3 ? RS_FX1 : i == 4 ? RS_FX2 : RS_FX3, id = i == 2 ? 12 : rc_patch.mod[slot], hi;
         if (!id || (i == 1 && id != 10))
+            continue;
+        if (i >= 3 && !rk_fx_active(slot))   /* (round 3) the rack's effects shown when heard: send above 0, or routed */
             continue;
         hi = i == 0 ? (id == 5 ? HI_WAVETABLE : HI_BRAIDS) : i == 1 ? HI_RINGS : i == 2 ? HI_FILTER : id == 31 ? HI_DELAY : id == 32 ? HI_REVERB : HI_CHORUS;
         s = &h2.st[h2.ns++];
@@ -277,7 +279,7 @@ static const float *home_frame(uint32_t dt)
             s->p = (uint8_t)(fm_clampf(rk_eff_param(RS_GLO, FLT_P0 + 2), 0.0f, 1.0f) * 255.0f);
             s->q = (uint8_t)(rk_get_param(RS_GLO, FLT_P0) + 0.5f);
         }
-        s->flag = (uint8_t)((slot < RS_GLO && (rk_fm1_status(4) >> slot & 1)) ? 1 : 0) | (uint8_t)((slot == RS_FX1 || slot == RS_FX2) && rk_fx_bypass(slot) ? 2 : 0);
+        s->flag = (uint8_t)((slot < RS_GLO && (rk_fm1_status(4) >> slot & 1)) ? 1 : 0) | (uint8_t)(is_fx_slot(slot) && rk_fx_bypass(slot) ? 2 : 0);
         if (hi == HI_WAVETABLE) {             /* SCAN X and MORPH Y as the matrix leaves them now */
             mon = rk_monitor(slot);
             s->v = (int8_t)(fm_clampf(P(mon, 1), 0.0f, 1.0f) * 127.0f);
@@ -388,7 +390,7 @@ static const float *home_frame(uint32_t dt)
         }
     if (ti[6] >= 0)
         for (i = 0; i < h2.ns; i++)
-            if (h2.st[i].hi == HI_FILTER || h2.st[i].hi == HI_BRAIDS || h2.st[i].hi == HI_WAVETABLE || h2.st[i].slot == RS_FX1 || h2.st[i].slot == RS_FX2)
+            if (h2.st[i].hi == HI_FILTER || h2.st[i].hi == HI_BRAIDS || h2.st[i].hi == HI_WAVETABLE || is_fx_slot(h2.st[i].slot))
                 h2_feed(ti[6], i);
     /* the knob layer's tile moves when a knob was turned lately (cp_ro_act) */
     if (ti[5] >= 0) {
@@ -409,7 +411,7 @@ static const float *home_frame(uint32_t dt)
             unsettled |= fm_fabsf((float)t->v - sv[0]) > 1.0f || fm_fabsf((float)t->p - sv[1]) > 1.5f;
             t->v = (int8_t)(sv[0] + (sv[0] < 0.0f ? -0.5f : 0.5f)); t->p = (uint8_t)(fm_clampf(sv[1] + 0.5f, 0.0f, 255.0f));
         }
-        for (i = h2.ns; i < 5; i++) h2.sthi[i] = 255;
+        for (i = h2.ns; i < 6; i++) h2.sthi[i] = 255;
         for (i = 0; i < h2.nm; i++) {
             h2_t *t = &h2.md[i];
             float *mv = h2.mdv[i], tg = (float)t->act;
@@ -433,10 +435,11 @@ static const float *home_frame(uint32_t dt)
     h2.py = h2.nm ? H_MY + H_MH + 12 : 40;
     h2.sy = h2.py + H_PH + 10;
     {
-        int x0 = (240 - (h2.ns * H_TW + (h2.ns > 1 ? h2.ns - 1 : 0) * H_TG)) / 2, j = h2.ns;
+        int g = h2.ns > 5 ? 0 : H_TG;         /* (round 3) six stages: the tiles side by side */
+        int x0 = (240 - (h2.ns * H_TW + (h2.ns > 1 ? h2.ns - 1 : 0) * g)) / 2, j = h2.ns;
         for (i = 0; i < h2.ns; i++) {
-            h2.st[i].x = (int16_t)(x0 + i * (H_TW + H_TG));
-            if (j == h2.ns && (h2.st[i].slot == RS_FX1 || h2.st[i].slot == RS_FX2)) j = i;
+            h2.st[i].x = (int16_t)(x0 + i * (H_TW + g));
+            if (j == h2.ns && is_fx_slot(h2.st[i].slot)) j = i;
         }
         h2.jx = (int16_t)(j < h2.ns ? h2.st[j].x - H_TG / 2 : h2.ns ? h2.st[h2.ns - 1].x + H_TW + H_TG / 2 : 120);
     }

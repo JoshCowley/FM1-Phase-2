@@ -55,7 +55,8 @@ void set_split_learn(int on);         // 2.43: the voices' learnt split on (1) o
 void set_voices(int n);          // 1-6; the FM-1 build caps this at what fits
 void set_legato(int on);
 void set_vintage(float amount);
-void set_fx_bypass(int slot, int off);   /* FM-1: an effect slot (4, 5) skipped; on again: its buffers cleared */
+void set_fx_bypass(int slot, int off);   /* FM-1: an effect slot (4, 5, 9) skipped; on again: its buffers cleared */
+int fx_active(int slot);                 /* (round 3) the rack's effect in this slot is heard: MIX above 0 or routed */
 int fx_bypass(int slot);
 void set_tune(int note, float semitones);
 void set_bend(float semitones);
