@@ -211,7 +211,7 @@ def bank(pool=None):
         summary="A vibraphone: a near-sine wave with a short bright strike from the wave's own envelope, the motor's tremolo on K2, a hall."))
 
     a(P("LOG DRUM", K, {"SRC": "BRAIDS", "SHP": "FILTER", "FX1": "DELAY", "FX2": "REVERB"},
-        {"SRC": BR("FM", 0.3, 0.375, 0.03, AD_ATK=0.0, AD_DEC=0.12, AD_TIMB=0.3), "SHP": FL("LP", 0.45, 0.1, 0.05, 0.0, 0.6, 0.25),
+        {"SRC": BR("FM", 0.3, 0.687536, 0.03, AD_ATK=0.0, AD_DEC=0.12, AD_TIMB=0.3), "SHP": FL("LP", 0.45, 0.1, 0.05, 0.0, 0.6, 0.25),
          "FX1": DLY("1/8D", 0.3, 0.08, "PING"), "FX2": REV("PLATE", 0.4, 0.12)},
         {"ATTACK": 0.0, "DECAY": 0.48, "SUSTAIN": 0.0, "RELEASE": 0.25, "VEL AMT": 0.7},
         "SRC.AD>TIMB .3 0 1 L; SHP.CUTOFF .25 0 1 L; SRC.AD DEC .2 .3 1 L; SRC.COLOR .15 .5 1 L", "trem", move_arg="SHP.CUTOFF",
@@ -220,7 +220,7 @@ def bank(pool=None):
         summary="A slit drum and marimba cousin: a short, low-ratio Braids FM knock on its own envelope, a dotted delay, a plate."))
 
     a(P("CHURCH BELL", K, {"SRC": "BRAIDS", "SHP": "RINGS", "FX1": "CHORUS", "FX2": "REVERB"},
-        {"SRC": BR("/\\-_", 0.1, 0.3, 0.02), "SHP": RG("FM VOICE", 0.45, 0.4, 0.8, 0.3, 0.55, 1.0, 0.3),
+        {"SRC": BR("/\\-_", 0.1, 0.3, 0.02), "SHP": RG("FM VOICE", 0.4166, 0.4, 0.8, 0.3, 0.55, 1.0, 0.3),
          "FX1": CHO(0.06, "CHORUS", 0.1, 0.2, 0.9), "FX2": REV("HALL", 0.85, 0.25, 0.6)},
         {"ATTACK": 0.0, "DECAY": 0.9, "SUSTAIN": 0.0, "RELEASE": 0.7, "VEL AMT": 0.6},
         "SHP.BRIGHT .3 0 1 L; SHP.STRUCT .2 0 1 L; SHP.EXCITE .2 .3 1 L; SHP.DAMPING .12 .5 1 L", "drift", move_arg="SHP.BRIGHT",
@@ -249,7 +249,7 @@ def bank(pool=None):
         summary="A temple gong: a short ring-modulated burst strikes Rings' FM voice, tuned far from harmonic, a Tides loop moving its brightness, a dotted delay and a hall."))
 
     a(P("CALYPSO", K, {"SRC": "BRAIDS", "SHP": "FILTER", "FX1": "CHORUS", "FX2": "REVERB"},
-        {"SRC": BR("FM", 0.25, 0.56, 0.03, AD_ATK=0.0, AD_DEC=0.2, AD_TIMB=0.25), "SHP": FL("LP", 0.5, 0.05, 0.05, 0.0, 0.6, 0.25),
+        {"SRC": BR("FM", 0.25, 0.593783, 0.03, AD_ATK=0.0, AD_DEC=0.2, AD_TIMB=0.25), "SHP": FL("LP", 0.5, 0.05, 0.05, 0.0, 0.6, 0.25),
          "FX1": CHO(0.08, "CHORUS", 0.2, 0.2, 0.9), "FX2": REV("PLATE", 0.45, 0.12)},
         {"ATTACK": 0.0, "DECAY": 0.65, "SUSTAIN": 0.1, "RELEASE": 0.3, "VEL AMT": 0.7},
         "SRC.AD>TIMB .3 0 1 L; SRC.TIMBRE .2 0 1 L; SHP.CUTOFF .25 .2 1 L; SRC.COLOR .1 .5 1 L", "trem", move_arg="SHP.CUTOFF",
@@ -398,7 +398,7 @@ def bank(pool=None):
         summary="An evolving wavetable pad: a Tides loop scans the soft-to-bright bank slowly in two directions, chorus and a hall."))
 
     a(P("MIST", D, {"SRC": "BRAIDS", "SHP": "FILTER", **FX_EP},
-        {"SRC": BR("CLOU", 0.35, 0.3, 0.05), "SHP": FL("LP", 0.4, 0.05, 0.0, 0.0, 0.5, 0.1),
+        {"SRC": BR("CLOU", 0.35, 0.0, 0.05), "SHP": FL("LP", 0.4, 0.05, 0.0, 0.0, 0.5, 0.1),
          "FX1": CHO(0.35, "CHORUS", 0.15, 0.45, 1.0), "FX2": REV("HALL", 0.9, 0.3, 0.6)},
         dict(PADAMP, ATTACK=0.6, RELEASE=0.7), "SRC.TIMBRE .3 0 1 L; SRC.COLOR .25 0 1 L; SHP.CUTOFF .25 .2 1 L; SHP.RESO .15 .6 1 SL", "drift",
         move_arg="SHP.CUTOFF", tone_lab="CLOUD", tone_txt="A soft, thin haze at 0, denser and brighter by the middle; the top is a thick, rushing cloud.",
@@ -470,7 +470,7 @@ def bank(pool=None):
     # ===================================================================================================== TEXTURES
     X = "FX"
     a(P("NEBULA", X, {"SRC": "BRAIDS", "SHP": "RINGS", "FX1": "DELAY", "FX2": "REVERB"},
-        {"SRC": BR("CLOU", 0.5, 0.4, 0.05), "SHP": RG("STR+VERB", 0.35, 0.45, 0.75, 0.3, 0.6, 1.0, 0.45),
+        {"SRC": BR("CLOU", 0.5, 0.08, 0.05), "SHP": RG("STR+VERB", 0.35, 0.45, 0.75, 0.3, 0.6, 1.0, 0.45),
          "FX1": DLY("1/4D", 0.4, 0.15, "PING"), "FX2": REV("HALL", 0.85, 0.25)},
         dict(PADAMP, ATTACK=0.5, RELEASE=0.7), "SRC.TIMBRE .3 0 1 L; SHP.BRIGHT .3 0 1 L; SRC.COLOR .2 .3 1 L; SHP.STRUCT .25 .5 1 L", "drift",
         move_arg="SHP.BRIGHT", tone_lab="DENSITY", tone_txt="A thin haze of grains on the strings at 0, a dense swarm by the middle; the top is a roaring cloud.",

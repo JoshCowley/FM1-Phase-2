@@ -90,15 +90,15 @@ def signature():
         summary="Breathy vocal-wave keys that never sit still: Tides scans and morphs, Peaks swings the pan, chorus and a ducked delay."))
     # 7. NEON REESE: three detuned saws; Peaks swings the detune so the reese beats and turns, Tides breathes the 24 dB filter
     a(P("NEON REESE", "BASS", {"SRC": "BRAIDS", "SHP": "FILTER", "MODA": "PEAKS", "MODB": "TIDES", "FX1": "CHORUS", "FX2": "REVERB"},
-        {"SRC": BR("//x3", 0.32, 0.45, 0.02), "SHP": FL("LP24", 0.34, 0.22, 0.5, 0.2, 0.45, 0.2, "OWN", 0.0, 0.35, 0.4, 0.2),
+        {"SRC": BR("//x3", 0.455, 0.552, 0.02), "SHP": FL("LP24", 0.34, 0.22, 0.5, 0.2, 0.45, 0.2, "OWN", 0.0, 0.35, 0.4, 0.2),
          "MODA": PK(0.12, 0.4, "LFO"), "MODB": TD("LOOP", 0.08, 0.5, 0.0, 0.6, "LO"),
          "FX1": CHO(0.15, "CHORUS", 0.15, 0.3, 0.5), "FX2": REV("PLATE", 0.3, 0.06, 0.6, **{"LO CUT": 0.75})},
         {"ATTACK": 0.0, "DECAY": 0.5, "SUSTAIN": 0.9, "RELEASE": 0.2, "VEL AMT": 0.45, "MODE": "LEGATO", "GLIDE": 0.08, "SPREAD": 0.0},
-        "SRC.TIMBRE .3 0 1 L; SHP.CUTOFF .3 0 1 L; SHP.DRIVE .25 .3 1 L; SHP.RESO .2 .5 1 SL", "wah", move_arg="SHP.CUTOFF",
-        tone_lab="REESE", tone_txt="A dark, slowly beating sub at 0; the saws spread and the filter opens through the middle; the top tears.",
-        rows=[["A PEAKS", "SRC.TIMBRE", 0.18], ["B TIDES", "SHP.CUTOFF", 0.12], ["VELO", "SHP.ENV AMT", 0.15]],
+        "SHP.CUTOFF .3 0 1 L; SHP.DRIVE .25 .3 1 L; SHP.RESO .2 .5 1 SL; SHP.ENV AMT .15 .3 1 L", "wah", move_arg="SHP.CUTOFF",
+        tone_lab="REESE", tone_txt="A dark, beating sub at 0; the filter opens through the middle; the top tears.",
+        rows=[["A PEAKS", "SHP.RESO", 0.1], ["B TIDES", "SHP.CUTOFF", 0.12], ["VELO", "SHP.ENV AMT", 0.15]],
         voices=1, level=lv("NEON REESE", 0.53), kind="bass", macros=(0.3, 0.2, 0.15, 0.1),
-        summary="A drum-and-bass reese: three detuned saws whose detune Peaks keeps turning, a breathing 24 dB filter, mono and gliding."))
+        summary="A drum-and-bass reese: three saws, one 19 cents flat and one 19 cents sharp of the note so they beat in tune, Peaks on the resonance, a breathing 24 dB filter, mono and gliding."))
 
     # 8. GLASS ARP: the additive wave struck by velocity (harder notes scan further), random morph per note, a dotted ping delay
     a(P("GLASS ARP", "KEYS", {"SRC": "WAVE", "SHP": "FILTER", "FX1": "DELAY", "FX2": "REVERB"},

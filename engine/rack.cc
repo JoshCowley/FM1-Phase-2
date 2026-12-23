@@ -2042,7 +2042,8 @@ static void render_voice(int i, float* mix_l, float* mix_r, int core = 0) {
     // reducer's hold is a whole number of 24 kHz samples (not 3)
     if (Q_ON(QB_VHALF) && mod_id_[S_SHP] != M_RINGS && div != 3 && n2 + 24.0f <= 100.0f && vh_shape_ok(list_norm(M_BRAIDS, PI(S_SRC, 0, &v)), n2)) { hr = true; NB = BLOCK / 2; div = div > 1 ? div / 2 : 1; }
 #endif
-    b.set_pitch((int16_t)clampf((n2 + (hr ? 24.0f : 12.0f)) * 128.0f, 0, 16383));   // Braids is tuned for 96 kHz: run at 48 kHz it sounds an octave low, so it is asked for an octave up (two at 24 kHz)
+    b.set_pitch((int16_t)clampf((n2 + (hr ? 24.0f : 12.0f)) * 128.0f + 0.5f, 0, 16383));   // round 10: rounded, not cut (0.4 cent flat on average)
+      // Braids is tuned for 96 kHz: run at 48 kHz it sounds an octave low, so it is asked for an octave up (two at 24 kHz)
     float tb = P(S_SRC, 1, &v), cl = P(S_SRC, 2, &v);
     if (et != 0.0f) tb = clampf(tb + v.benv * et, 0.0f, 1.0f);
     if (ec != 0.0f) cl = clampf(cl + v.benv * ec, 0.0f, 1.0f);
