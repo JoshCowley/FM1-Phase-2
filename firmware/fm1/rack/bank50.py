@@ -49,7 +49,7 @@ def bank(pool=None):
 
     # ===================================================================================================== KEYS
     a(P("MELLOW TINE", K, {"SRC": "BRAIDS", "SHP": "FILTER", **FX_EP},
-        {"SRC": BR("FM", 0.14, 0.5, 0.04, AD_ATK=0.0, AD_DEC=0.25, AD_TIMB=0.25),
+        {"SRC": BR("FM", 0.14, 0.44, 0.04, AD_ATK=0.0, AD_DEC=0.25, AD_TIMB=0.25),   # (round 11: COLOR 0.5 played a tritone FM ratio, its loudest partial 1.3 octaves under the note; 0.44 measures most harmonic)
          "SHP": FL("LP", 0.34, 0.05, 0.05, 0.0, 0.6, 0.3), "FX1": CHO(0.3, "CHORUS", 0.22, 0.4, 0.85), "FX2": REV("PLATE", 0.4, 0.12)},
         {"ATTACK": 0.0, "DECAY": 0.65, "SUSTAIN": 0.15, "RELEASE": 0.35, "VEL AMT": 0.7},
         "SRC.TIMBRE .35 0 1 L; SRC.AD>TIMB .3 .2 1 L; SHP.CUTOFF .3 0 1 L; SHP.AUDIO FM .45 .7 1 SL", "trem", move_arg="SHP.CUTOFF",
@@ -105,7 +105,7 @@ def bank(pool=None):
         summary="A gospel organ: Braids' additive harmonics with a percussive second harmonic on each key from its envelope, the chorus as a rotor."))
 
     a(P("PIPEWORK", K, {"SRC": "BRAIDS", "SHP": "FILTER", "FX1": "CHORUS", "FX2": "REVERB"},
-        {"SRC": BR("/\\x3", 0.75, 0.25, 0.03), "SHP": FL("LP", 0.45, 0.0, 0.0, 0.0, 0.7, 0.0),
+        {"SRC": BR("/\\x3", 0.75, 0.257, 0.03), "SHP": FL("LP", 0.45, 0.0, 0.0, 0.0, 0.7, 0.0),   # (round 11: with knob 1 at rest the fifth below is a pure fifth; it sat 58 cents flat)
          "FX1": CHO(0.05, "CHORUS", 0.1, 0.15, 0.9), "FX2": REV("HALL", 0.9, 0.3, 0.6)},
         {"ATTACK": 0.08, "DECAY": 0.3, "SUSTAIN": 1.0, "RELEASE": 0.6, "VEL AMT": 0.0},
         "SHP.CUTOFF .3 0 1 L; SRC.COLOR .25 0 1 L; SRC.TIMBRE .15 .4 1 L; SHP.DRIVE .25 .6 1 SL", "drift", move_arg="SHP.CUTOFF",
@@ -211,7 +211,7 @@ def bank(pool=None):
         summary="A vibraphone: a near-sine wave with a short bright strike from the wave's own envelope, the motor's tremolo on K2, a hall."))
 
     a(P("LOG DRUM", K, {"SRC": "BRAIDS", "SHP": "FILTER", "FX1": "DELAY", "FX2": "REVERB"},
-        {"SRC": BR("FM", 0.3, 0.687536, 0.03, AD_ATK=0.0, AD_DEC=0.12, AD_TIMB=0.3), "SHP": FL("LP", 0.45, 0.1, 0.05, 0.0, 0.6, 0.25),
+        {"SRC": BR("FM", 0.3, 0.593783, 0.03, AD_ATK=0.0, AD_DEC=0.12, AD_TIMB=0.3), "SHP": FL("LP", 0.45, 0.1, 0.05, 0.0, 0.6, 0.25),
          "FX1": DLY("1/8D", 0.3, 0.08, "PING"), "FX2": REV("PLATE", 0.4, 0.12)},
         {"ATTACK": 0.0, "DECAY": 0.48, "SUSTAIN": 0.0, "RELEASE": 0.25, "VEL AMT": 0.7},
         "SRC.AD>TIMB .3 0 1 L; SHP.CUTOFF .25 0 1 L; SRC.AD DEC .2 .3 1 L; SRC.COLOR .15 .5 1 L", "trem", move_arg="SHP.CUTOFF",
@@ -271,7 +271,7 @@ def bank(pool=None):
     mono = {"MODE": "LEGATO", "GLIDE": 0.08}
     BFX = {"FX1": "CHORUS", "FX2": "REVERB"}
     a(P("ROUND SUB", B, {"SRC": "BRAIDS", "SHP": "FILTER", **BFX},
-        {"SRC": BR("SIx3", 0.25, 0.5, 0.02), "SHP": FL("LP", 0.4, 0.05, 0.15, 0.0, 0.5, 0.1),
+        {"SRC": BR("SIx3", 0.25, 0.428, 0.02), "SHP": FL("LP", 0.4, 0.05, 0.15, 0.0, 0.5, 0.1),   # (round 11: with knob 1 at rest the third sine is in unison; it sat 1.6 semitones sharp)
          "FX1": CHO(0.0, "CHORUS", 0.2, 0.2, 0.6), "FX2": REV("PLATE", 0.3, 0.0)},
         {"ATTACK": 0.0, "DECAY": 0.5, "SUSTAIN": 0.9, "RELEASE": 0.15, "VEL AMT": 0.4, **mono},
         "SRC.COLOR .25 0 1 L; SHP.CUTOFF .3 0 1 L; SHP.DRIVE .3 .2 1 L; SRC.TIMBRE .25 .5 1 L", "wah",
@@ -337,7 +337,7 @@ def bank(pool=None):
         summary="A dub wobble: three slightly detuned saws through a resonant low-pass that a tempo-synced LFO sweeps; K2 deepens it."))
 
     a(P("GRIND", B, {"SRC": "BRAIDS", "SHP": "FILTER", **BFX},
-        {"SRC": BR("WTFM", 0.2, 0.3, 0.02), "SHP": FL("LP", 0.35, 0.15, 0.25, 0.0, 0.5, 0.2),
+        {"SRC": BR("WTFM", 0.2, 0.5, 0.02), "SHP": FL("LP", 0.35, 0.15, 0.25, 0.0, 0.5, 0.2),   # (round 11: a harmonic ratio; at 0.3 most of its sound sat off the note's harmonics)
          "FX1": CHO(0.0, "CHORUS", 0.2, 0.2, 0.6), "FX2": REV("PLATE", 0.3, 0.0)},
         {"ATTACK": 0.0, "DECAY": 0.5, "SUSTAIN": 0.9, "RELEASE": 0.12, "VEL AMT": 0.5, "M ATTACK": 0.0, "M DECAY": 0.35, **mono},
         "SRC.TIMBRE .35 0 1 L; SRC.COLOR .25 0 1 L; SHP.CUTOFF .25 .2 1 L; SHP.DRIVE .3 .5 1 SL", "wah",
